@@ -163,6 +163,36 @@ Three Paraná windows on the neighbouring tiles read 99–100% wetland class, an
 
 **Potential improvement path:** (1) Withhold occupation on pasture peat that GLCLUC classes as wetland, or where JRC shows recurrent water. GLCLUC is ingested but not read by the emissions core, so either `emit` reads it or it joins the stack `statistical.get_downscaled_luc_emissions` harmonizes; both recompute an expensive cache. (2) Replace or supplement the peat layer south of 40° with a peat-specific map, which addresses wetland mapped as peat. (3) Measure Brazil first, since it carries nearly twice Argentina's beef peat occupation.
 
+## Canadian farmland sits on coarse peat polygons
+
+**Issue**: north of 40°N the GNW peat layer is PEATMAP (Xu et al., 2018), and PEATMAP's Canadian source is *Peatlands of Canada* (Tarnocai et al., 2011), a 1:6,500,000 map whose polygons record what share of each is bog, fen or swamp. GNW's layer is binary, so those shares do not carry through: a pixel inside a polygon PEATMAP keeps reads as peat however little of the polygon is peat. PEATMAP's US source, for comparison, is STATSGO2's histosols at 1:250,000. Cropland and pasture that fall inside the Canadian polygons are charged peat occupation at the drained rate, 37.3 t CO₂e/ha/yr, and conversion inside them takes the peat pulse.
+
+**Measured in Canada.** In the v202611 release's jurisdictional direct proxy leg, 4.9 Mha of Canada's 40.6 Mha of commodity cropland and pasture lies on GNW peat (12%, against 1.2% in the US). It carries 184 Mt CO₂e a year of peat occupation and 68 Mt of peat conversion, 252 of the 283 Mt charged to Canadian commodities:
+
+| Province         | Cropland and pasture (Mha) | On GNW peat | Peat emissions (Mt CO₂e/yr) |
+| ---------------- | -------------------------: | ----------: | --------------------------: |
+| Saskatchewan     |                       17.2 |          4% |                          35 |
+| Alberta          |                       12.3 |         15% |                         101 |
+| Manitoba         |                        5.4 |         18% |                          47 |
+| Ontario          |                        3.2 |         19% |                          27 |
+| Quebec           |                        1.5 |         43% |                          28 |
+| British Columbia |                        0.6 |         32% |                          10 |
+
+Published estimates of Canadian farmland on peat run from 50 kha (Canada's national inventory, from expert consultation) to 1.3 Mha (a land-use map overlaid on the Global Peat Map 2.0, which Strack et al. judge likely too high because that map counts mosaic cells as peat), and put its emissions at 1.4–35 Mt CO₂e a year, median about 18 (Strack et al., 2025). The release's area is about four times the high estimate, and its peat emissions seven times the high end of that range.
+
+Peat makes up most of Canada's main factors:
+
+| Commodity | Factor (kg CO₂e/kg) | Peat share of the factor | Area on GNW peat | With the US's peat per kg |
+| --------- | ------------------: | -----------------------: | ---------------: | ------------------------: |
+| Wheat     |                1.61 |                      84% |              9% |                      0.30 |
+| Rapeseed  |                2.37 |                      87% |             10% |                      0.34 |
+| Oats      |                4.42 |                      91% |             22% |                      0.77 |
+| Beef      |               100.4 |                      92% |             15% |                      8.97 |
+
+**Potential impact:** Canada's crop and beef factors are probably overstated several-fold, and any footprint that sources canola, wheat, oats, pulses or beef from Canada carries it. Other coarse PEATMAP sources (Russia's 1:2,500,000 map, for one) haven't been checked for the same pattern.
+
+**Potential improvement path:** (1) Replace GNW in Canada with a peat layer that keeps fractional cover: *Peatlands of Canada*'s own shares, applied as a fraction of each polygon, or the organic-soil components of Agriculture and Agri-Food Canada's Soil Landscapes of Canada (1:1,000,000), which would play the part STATSGO2 plays for the US under "Peatland dataset choice". (2) Check the resulting area and emissions against Canada's inventory and Strack et al.'s range. (3) Canadian pasture on peat also falls under "Grazed wetland is charged as drained peat".
+
 ## MapSPAM's 2000 release carries area its successor does not account for
 
 **Issue**: The 2000 snapshot is a different MapSPAM release (v3.0.7) from the ones that follow (v3.2), and its unmodeled crop vocabulary is disjoint from 2005's: a catch-all `OTHE` holds 560 Mha where the nine crops that replace it hold 161 Mha, correlating at r = 0.17 per pixel. The 2000 release simply accounts for ~400 Mha that 2005 does not, and no mapping between the two would be honest.
@@ -290,7 +320,7 @@ Each of these moves a parameter or a boundary rather than the structure of the m
 
 **Potential impact:** National-level impact is likely modest because the Corn Belt sits above 40°N, where GNW uses Xu's map anyway; the problem is concentrated in the Southeast and mid-Atlantic states, and there it errs in both directions. With the 2020 cropland and pasture destinations on the two tiles spanning 20–40°N and 80–90°W, GNW's peat carries about 2.5 Mt CO₂e a year of peatland occupation emissions, almost all of it north of Florida on soils STATSGO2 maps as mineral. STATSGO2's histosols under the same destinations, which GNW mostly misses, would carry about 10 Mt a year, two thirds of it in Florida, where `emit` charges about one twenty-fifth of that. Florida sugarcane's factor is the most exposed.
 
-**Potential improvement path:** The most obvious potential fix would be to ingest Xu PEATMAP directly and build our own hybrid that uses it farther south than GNW, but there may be other better options.
+**Potential improvement path:** The most obvious potential fix would be to ingest Xu PEATMAP directly and build our own hybrid that uses it farther south than GNW, but there may be other better options. North of 40°N, PEATMAP's own Canadian source is coarse (see "Canadian farmland sits on coarse peat polygons").
 
 ### Short vegetation carbon stock for shrubland
 
@@ -380,6 +410,9 @@ Each of these moves a parameter or a boundary rather than the structure of the m
 - Sanderman, J., Hengl, T. & Fiske, G.J. (2017). Soil carbon debt of 12,000 years of human land use. Proceedings of the National Academy of Sciences 114(36), 9575–9580. https://doi.org/10.1073/pnas.1706103114
 - Santoro, M. & Cartus, O. (2026). ESA Biomass Climate Change Initiative (Biomass_cci): Global datasets of forest above-ground biomass for the years 2005-2012 and 2015-2024, v7.0. NERC EDS Centre for Environmental Data Analysis. https://doi.org/10.5285/6429d1aafe1e43b9b414e4a5a7f8b903
 - Spawn, S.A., Lark, T.J. & Gibbs, H.K. (2019). Carbon emissions from cropland expansion in the United States. Environmental Research Letters 14, 045009. https://doi.org/10.1088/1748-9326/ab0399
+- Strack, M., Bona, K.A. & Liang, C. (2025). A first assessment of greenhouse gas emissions from agricultural peatlands in Canada: evaluation of climate change mitigation potential. WIREs Climate Change 16(1), e925. https://doi.org/10.1002/wcc.925
+- Tarnocai, C., Kettles, I.M. & Lacelle, B. (2011). Peatlands of Canada. Geological Survey of Canada, Open File 6561. https://doi.org/10.4095/288786
 - van der Werf, G.R., Randerson, J.T., Giglio, L., et al. (2017). Global fire emissions estimates during 1997–2016. Earth System Science Data 9, 697–720. https://doi.org/10.5194/essd-9-697-2017
 - Woodall, C.W., Heath, L.S. & Smith, J.E. (2008). National inventories of down and dead woody material forest carbon stocks in the United States: Challenges and opportunities. Forest Ecology and Management 256(3), 221–228. https://doi.org/10.1016/j.foreco.2008.04.003
+- Xu, J., Morris, P.J., Liu, J. & Holden, J. (2018). PEATMAP: Refining estimates of global peatland distribution based on a meta-analysis. Catena 160, 134–140. https://doi.org/10.1016/j.catena.2017.09.010
 - Zhang, X., Zhao, T., Xu, H. et al. (2024). GLC_FCS30D: the first global 30 m land-cover dynamics monitoring product with a fine classification system for the period from 1985 to 2022. Earth System Science Data 16(3), 1353–1381. https://doi.org/10.5194/essd-16-1353-2024
