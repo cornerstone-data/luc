@@ -16,6 +16,7 @@ import os
 import shutil
 
 import geopandas
+import iso3166
 import pandas
 import shapely
 
@@ -183,7 +184,7 @@ def get_ten_degree_tile_ids_for_iso_3166s(
 
 
 def iso_3166_str(s: str) -> str:
-    assert len(s) == 3, f"iso_3166 code {s=:s} must be three characters"
+    assert s in iso3166.countries_by_alpha3, f"{s=:s} is not an ISO 3166-1 alpha-3 code"
     return s
 
 

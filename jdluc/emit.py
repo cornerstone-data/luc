@@ -17,7 +17,7 @@ from `tiling.GLOBAL_NATURE_WATCH_TILE_IDS`.
 
 Example invocations:
   uv run python jdluc/emit.py USA
-  uv run python jdluc/emit.py --assessment-year 2024 --backfill
+  uv run python jdluc/emit.py --assessment-year 2020 --assessment-year 2024 --backfill
 """
 
 import argparse
@@ -856,8 +856,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--assessment-year",
+        action="append",
         choices=ASSESSMENT_YEARS,
-        default=DEFAULT_ASSESSMENT_YEAR,
+        help=f"build for this year; repeatable, {DEFAULT_ASSESSMENT_YEAR:d} by default",
         type=int,
     )
     parser.add_argument("--backfill", action="store_true", help="cover all GNW tiles")
@@ -878,18 +879,24 @@ def main() -> int:
         "pass either one-or-more iso_3166s or --backfill"
     )
 
-    for tile_id in utils.iter_sharded(
-        modulus=int(args.modulus),
-        residues=args.residues,
-        values=(
-            tiling.GLOBAL_NATURE_WATCH_TILE_IDS
-            if args.backfill
-            else worldbank_jurisdictions.get_ten_degree_tile_ids_for_iso_3166s(
-                iso_3166s=args.iso_3166s
-            )
-        ),
-    ):
-        workflow(assessment_year=int(args.assessment_year), tile_id=tile_id)
+    assessment_years = (
+        tuple(args.assessment_year)
+        if args.assessment_year
+        else (DEFAULT_ASSESSMENT_YEAR,)
+    )
+    for assessment_year in assessment_years:
+        for tile_id in utils.iter_sharded(
+            modulus=int(args.modulus),
+            residues=args.residues,
+            values=(
+                tiling.GLOBAL_NATURE_WATCH_TILE_IDS
+                if args.backfill
+                else worldbank_jurisdictions.get_ten_degree_tile_ids_for_iso_3166s(
+                    iso_3166s=args.iso_3166s
+                )
+            ),
+        ):
+            workflow(assessment_year=assessment_year, tile_id=tile_id)
     return 0
 
 

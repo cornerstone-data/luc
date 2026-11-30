@@ -39,6 +39,7 @@ import typing
 
 import geopandas
 import google.auth
+import iso3166
 import numpy
 import pandas
 import rasterio
@@ -174,6 +175,7 @@ def get_raster_dataset(
     producer_iso_3166s: set[str],
     version: str,
 ) -> base.RasterDataset:
+    assert producer_iso_3166s <= iso3166.countries_by_alpha3.keys()
     iso_3166s = {iso_3166 for iso_3166, _ in iso_3166_year_to_threshold}
     assert set(iso_3166_year_to_threshold) == {
         (iso_3166, year) for iso_3166 in iso_3166s for year in YEARS

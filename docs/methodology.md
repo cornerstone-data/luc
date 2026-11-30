@@ -116,7 +116,7 @@ MapSPAM is the newest addition and the one that makes the statistical leg possib
 
 ### Assessment years
 
-The pipeline produces emissions factors for the assessment years 2020, 2022 and 2024 (`emit.ASSESSMENT_YEARS`, chosen with `--assessment-year`, 2020 by default). The dated layers bound them: the 20-year lookback needs tree-cover loss and GPW grassland in every one of its years, the destinations need GACED30 and FDaP in the assessment year itself, and FDaP is published for even years only. The jurisdictional-direct leg also reads the CDL in the assessment year.
+The pipeline produces emissions factors for the assessment years 2020, 2022 and 2024 (`emit.ASSESSMENT_YEARS`, chosen with `--assessment-year`, which can be repeated, 2020 by default). The dated layers bound them: the 20-year lookback needs tree-cover loss and GPW grassland in every one of its years, the destinations need GACED30 and FDaP in the assessment year itself, and FDaP is published for even years only. The jurisdictional-direct leg also reads the CDL in the assessment year.
 
 Ingest and harmonize keep every year of each layer, so every assessment year reads the same harmonized tiles; only `emit` and the stages after it depend on the year. Some inputs have no snapshot after 2020, so a later assessment year holds them at their latest:
 

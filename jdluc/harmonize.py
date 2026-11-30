@@ -1,7 +1,8 @@
 """Place one ingested source tile per dataset onto a common grid and harmonize them.
 
 For a single ten-degree tile, each raster dataset's tile becomes one GDAL VRT on the shared
-grid, with all of its bands, returned as an xarray.Dataset with one variable per source band.
+grid, with all of its bands, held as XML text rather than written to a file, and returned as an
+xarray.Dataset with one variable per source band.
 Whole-world datasets are windowed onto the same grid. The result is cached.
 
 The tile set comes from the positional ISO 3166 alpha-3 codes -- or, with `--backfill`,
@@ -20,7 +21,6 @@ import collections.abc
 import dataclasses
 import enum
 import logging
-import tempfile
 import typing
 
 import numpy
@@ -300,35 +300,40 @@ def get_vrt_for_dataset_tile_id(
     else:
         raise ValueError(dataset.partitioning)
     lines.append("</VRTDataset>")
-
-    with tempfile.NamedTemporaryFile(delete=False, mode="w", suffix=".vrt") as fp:
-        logger.debug(f"Writing VRT to {fp.name=:s}")
-        fp.writelines(line + "\n" for line in lines)
-        path_to_vrt = fp.name
-    return path_to_vrt
+    return "\n".join(lines)
 
 
 def get_dset_for_output(
-    path_to_vrt_to_band_names: dict[str, list[str]],
+    datasets: list[base.RasterDataset],
+    grid: Grid,
+    ignore_missing_tiles: bool,
+    root: str,
+    tile_id: str,
 ) -> xarray.Dataset:
     darrays: list[xarray.DataArray] = []
     chunk_size = geo.get_chunk_size(
         dtypes=[numpy.dtype("float32")]
-        * sum(map(len, path_to_vrt_to_band_names.values()))
+        * sum(len(dataset.fully_qualified_band_names) for dataset in datasets)
     )
-    for path_to_vrt, band_names in path_to_vrt_to_band_names.items():
-        logger.debug(f"Opening {path_to_vrt=:s} with {chunk_size=:d}")
-        # NB: every band in each chunk, because a pixel-interleaved source decompresses all of
-        # its bands to read any one of them
+    for dataset in datasets:
+        logger.debug(f"Opening the VRT for {dataset=} with {chunk_size=:d}")
+        # NB: GDAL opens a VRT from its XML text, so no file is written. Every band is in each
+        # chunk, because a pixel-interleaved source decompresses all of its bands to read any one
         darray = rioxarray.open_rasterio(
             chunks={"band": -1, "x": chunk_size, "y": chunk_size},
-            filename=path_to_vrt,
+            filename=get_vrt_for_dataset_tile_id(
+                dataset=dataset,
+                grid=grid,
+                ignore_missing_tiles=ignore_missing_tiles,
+                root=root,
+                tile_id=tile_id,
+            ),
             lock=False,
         )
         assert isinstance(darray, xarray.DataArray)
-        assert darray.sizes["band"] == len(band_names)
+        assert darray.sizes["band"] == len(dataset.fully_qualified_band_names)
         darray.attrs.pop("long_name")
-        for band_idx, band_name in enumerate(band_names):
+        for band_idx, band_name in enumerate(dataset.fully_qualified_band_names):
             darrays.append(
                 geo.unify_dtype_and_no_data(
                     darray=darray.isel(band=band_idx, drop=True).rename(band_name)
@@ -364,18 +369,15 @@ def workflow(
 
     logger.info(f"Constructing common grid for {tile_resolution=:}")
     grid = Grid.from_tile_id_resolution(resolution=tile_resolution, tile_id=tile_id)
-    path_to_vrt_to_band_names = {
-        get_vrt_for_dataset_tile_id(
-            dataset=dataset,
-            grid=grid,
-            ignore_missing_tiles=ignore_missing_tiles,
-            root=cfg.ingest_root,
-            tile_id=tile_id,
-        ): dataset.fully_qualified_band_names
-        for dataset in datasets
-        if isinstance(dataset, base.RasterDataset)
-    }
-    return get_dset_for_output(path_to_vrt_to_band_names=path_to_vrt_to_band_names)
+    return get_dset_for_output(
+        datasets=[
+            dataset for dataset in datasets if isinstance(dataset, base.RasterDataset)
+        ],
+        grid=grid,
+        ignore_missing_tiles=ignore_missing_tiles,
+        root=cfg.ingest_root,
+        tile_id=tile_id,
+    )
 
 
 @dataclasses.dataclass(frozen=True)
