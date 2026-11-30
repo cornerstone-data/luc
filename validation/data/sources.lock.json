@@ -9,11 +9,17 @@
     }
   },
   "faostat": {
+    "faostat-livestock.parquet": {
+      "bytes": 548130,
+      "origin": "tabular/faostat/production-livestock/v1/whole-world/world.parquet",
+      "path": "faostat-livestock.parquet",
+      "sha256": "fc93c919357b723a91f2f8b44386d33c0ff02dfa217aadfa3b716ffbcbb51565"
+    },
     "faostat.parquet": {
-      "bytes": 3876048,
-      "origin": "tabular/faostat/production-crops/v3/whole-world/world.parquet",
+      "bytes": 3875995,
+      "origin": "tabular/faostat/production-crops/v4/whole-world/world.parquet",
       "path": "faostat.parquet",
-      "sha256": "0af0d17818df3c0edec21fb251f4d78dc2195947ed64b91da475660d1ca1a20e"
+      "sha256": "171c93fc3c70a70b457fade2c8ac30c264dcd5106eb8fbbe320eed05432cb6c4"
     },
     "faostat/2026-10-29/Emissions_Totals.zip": {
       "bytes": 20636182,
