@@ -13,14 +13,14 @@ consumer reading one as the other.
 
 FAOSTAT's crop table is absent from the retrieval loop: it arrives as an ingested `jdluc` dataset,
 and `record_digest` pins the ingested parquet instead of an upstream URL. Its Emissions Totals are
-retrieved like WRI's files.
+retrieved like WRI's files, and so is CALUE's workbook.
 
-**The lock is committed; the bytes are not.** The anchors run to 31 MiB across 129 files, and none of
+**The lock is committed; the bytes are not.** The anchors run to 146 MiB across 130 files, and none of
 it belongs in a repository when the lock reproduces all of it: a committed record keyed on
 content makes a stale or swapped file visible in a diff, where inherited CSVs with no provenance
 could not be traced to a source at all. Every source pins a revision, so a re-run reproduces rather
-than fetching whatever is published today -- WRI to a commit, FAOSTAT to its digest, since it
-publishes no revision. A fresh checkout runs `pull` once and the digests confirm it got what the lock
+than fetching whatever is published today -- WRI to a commit, FAOSTAT and CALUE to their digests,
+since neither publishes a revision. A fresh checkout runs `pull` once and the digests confirm it got what the lock
 describes.
 
   Retrieval only; run it with `python -m validation --stage pull`.
@@ -111,6 +111,10 @@ FAOSTAT_EMISSIONS_URL = (
     "https://bulks-faostat.fao.org/production/"
     "Emissions_Totals_E_All_Data_(Normalized).zip"
 )
+# CALUE's bulk download serves one workbook, which it names by the date it was built. The URL
+# carries no revision, so as with FAOSTAT the digest in the lock is what pins the bytes.
+CALUE_REVISION = "2020-09-15"
+CALUE_URL = "https://sustsys.ess.uci.edu/api2/api.php/data/original"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -202,6 +206,16 @@ def get_faostat_emissions_remote() -> Remote:
     )
 
 
+def get_calue_remote() -> Remote:
+    return Remote(
+        relative_path=pathlib.PurePosixPath(
+            f"calue/{CALUE_REVISION:s}/DataPortal_LUE_{CALUE_REVISION:s}.xlsx"
+        ),
+        revision=CALUE_REVISION,
+        url=CALUE_URL,
+    )
+
+
 def get_grain(grain_name: str) -> Grain:
     """The grain WRI publishes at, by the name the rest of the tool uses for it."""
     by_name = {grain.name: grain for grain in WRI_GRAINS}
@@ -240,6 +254,7 @@ def iter_remotes() -> collections.abc.Iterator[Remote]:
     for grain_name, _ in WRI_YIELD_FACTORS:
         yield get_wri_yield_remote(grain_name=grain_name)
     yield get_faostat_emissions_remote()
+    yield get_calue_remote()
 
 
 def get_sha256(path: pathlib.Path) -> str:
@@ -253,7 +268,7 @@ def get_sha256(path: pathlib.Path) -> str:
 def download(remote: Remote) -> None:
     remote.path.parent.mkdir(exist_ok=True, parents=True)
     logger.info(f"GET {remote.url:s}")
-    # Streamed, not read whole: the FAOSTAT archive is 32 MiB and there is no reason to hold it.
+    # Streamed, not read whole: CALUE's workbook is 114 MiB and there is no reason to hold it.
     with (
         urllib.request.urlopen(remote.url, timeout=300) as response,
         remote.path.open("wb") as handle,

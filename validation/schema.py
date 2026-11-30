@@ -58,6 +58,7 @@ class Source(enum.StrEnum):
     JDLUC_PROXY = enum.auto()
     WRI = enum.auto()
     ORBAE = enum.auto()
+    CALUE = enum.auto()
     EPA = enum.auto()
     FAOSTAT = enum.auto()
     GLOBAL_CARBON_BUDGET = enum.auto()
@@ -152,14 +153,16 @@ class Aggregation(enum.StrEnum):
 
 
 class DiscountBasis(enum.StrEnum):
-    """Whether emissions are GHGP linearly discounted or undiscounted.
+    """Whether emissions are GHGP linearly discounted, undiscounted, or a bookkeeping model's flux.
 
     sLUC, WRI and Orbae are all GHGP-LSRS discounted and therefore matched. A committed figure is
-    not comparable to a discounted one.
+    not comparable to a discounted one. LEGACY is each year's flux from every past conversion, with
+    no window and no discount, as CALUE reports it; it is comparable to neither.
     """
 
     GHGP_LINEAR = enum.auto()
     COMMITTED = enum.auto()
+    LEGACY = enum.auto()
 
 
 class Confidence(enum.IntEnum):
