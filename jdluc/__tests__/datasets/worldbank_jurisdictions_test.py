@@ -1,8 +1,10 @@
 import geopandas
+import iso3166
 import pytest
 import shapely
 
 from jdluc.datasets.worldbank_jurisdictions import (
+    UNPRODUCTIVE_ISO_3166S,
     AdminLevel,
     get_jurisdiction_for_admin_level,
     get_ten_degree_tile_ids_for_admin_id,
@@ -204,3 +206,7 @@ def test_with_taiwan_province_separated() -> None:
     assert shapely.equals(result.loc["CHNXXX"].geometry, MAINLAND_CHINA)
     assert shapely.equals(result.loc["JPNXXX"].geometry, JAPAN)
     assert shapely.equals(result.loc["TWN001"].geometry, TAIWAN)
+
+
+def test_unproductive_iso_3166s_are_iso_3166_codes() -> None:
+    assert not UNPRODUCTIVE_ISO_3166S - iso3166.countries_by_alpha3.keys()
