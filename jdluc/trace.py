@@ -21,7 +21,7 @@ from every country in the World Bank admin-0 layer.
 
 Example invocations:
   uv run python jdluc/trace.py --methodology-name STATISTICAL USA
-  uv run python jdluc/trace.py --assessment-year 2024 --methodology-name STATISTICAL --backfill
+  uv run python jdluc/trace.py --assessment-year 2020 --assessment-year 2024 --methodology-name STATISTICAL --backfill
 """
 
 import argparse
@@ -442,8 +442,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--assessment-year",
+        action="append",
         choices=emit.ASSESSMENT_YEARS,
-        default=emit.DEFAULT_ASSESSMENT_YEAR,
+        help=f"trace this year; repeatable, {emit.DEFAULT_ASSESSMENT_YEAR:d} by default",
         type=int,
     )
     parser.add_argument(
@@ -463,19 +464,29 @@ def main() -> int:
         "pass either one-or-more iso_3166s or --backfill"
     )
 
+    assessment_years = (
+        tuple(args.assessment_year)
+        if args.assessment_year
+        else (emit.DEFAULT_ASSESSMENT_YEAR,)
+    )
     methodology = attribute.Methodology[str(args.methodology_name)]
-    df = workflow(
-        assessment_year=int(args.assessment_year),
-        commodity_names=attribute.get_commodity_names(methodology=methodology),
-        concurrency=int(args.concurrency),
-        iso_3166s=tuple(
-            sorted(
-                worldbank_jurisdictions.get_all_iso_3166s()
-                if args.backfill
-                else args.iso_3166s
+    df = pandas.concat(
+        [
+            workflow(
+                assessment_year=assessment_year,
+                commodity_names=attribute.get_commodity_names(methodology=methodology),
+                concurrency=int(args.concurrency),
+                iso_3166s=tuple(
+                    sorted(
+                        worldbank_jurisdictions.get_all_iso_3166s()
+                        if args.backfill
+                        else args.iso_3166s
+                    )
+                ),
+                methodology=methodology,
             )
-        ),
-        methodology=methodology,
+            for assessment_year in assessment_years
+        ]
     )
     if args.display_results:
         print(df.to_string())
