@@ -1,4 +1,13 @@
 {
+  "calue": {
+    "calue/2020-09-15/DataPortal_LUE_2020-09-15.xlsx": {
+      "bytes": 120036359,
+      "origin": "https://sustsys.ess.uci.edu/api2/api.php/data/original",
+      "path": "raw/calue/2020-09-15/DataPortal_LUE_2020-09-15.xlsx",
+      "revision": "2020-09-15",
+      "sha256": "45416fff1d9f08c8843f1a704099ae30b28a239e3b9283f98d75d0cb267299d9"
+    }
+  },
   "faostat": {
     "faostat.parquet": {
       "bytes": 3876048,

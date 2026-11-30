@@ -1,6 +1,7 @@
 """Read the pulled anchors into the frames `report` renders, and check them against each other.
 
-The anchors are WRI's factors and yield factors, Orbae's export and FAOSTAT's production. Our side is
+The anchors are WRI's factors and yield factors, Orbae's export, CALUE's land-use emissions and
+FAOSTAT's production. Our side is
 a `trace` table, which `read_trace_table` reads from the parquet the command line names.
 
   Transforms only; `python -m validation` runs them and renders the result.
@@ -14,7 +15,9 @@ import io
 import json
 import logging
 import pathlib
+import string
 import zipfile
+from xml.etree import ElementTree
 
 import iso3166
 import pandas
@@ -1973,4 +1976,603 @@ def get_leg_totals(table: pandas.DataFrame) -> pandas.DataFrame:
         .reset_index()
         .melt(id_vars=["scope", "methodology"], value_name="tonnes", var_name="pool")
         .pivot_table(columns="methodology", index=["scope", "pool"], values="tonnes")
+    )
+
+
+# --- CALUE ---------------------------------------------------------------------------------------
+# The Comprehensive Accounting of Land-Use Emissions (Hong et al. 2021, Nature 589, 554-561, CC BY
+# 4.0): land-use emissions by country, process, product group and gas, 1961-2017. Its land-use
+# change is the BLUE bookkeeping model's: each year's flux from every past conversion, with no window
+# and no discount, and gross of regrowth on abandoned land, which is a process of its own. Ours are
+# 20 years of conversions linearly discounted, so a level does not compare and an ordering of
+# countries does. Within a country it splits cropland clearing among crops by FAOSTAT harvested
+# area, and pasture clearing among livestock by head counts over livestock density, so its split
+# among product groups is a national area share with nothing placing a clearing within the country.
+# The methods are read from the authors' code (github.com/ChaopengHong/Land-use_Emissions,
+# `LUE_Mainline.m`) and the paper's Extended Data Tables 1 and 2.
+
+CALUE_SHEET_NAME = "GHG_emis_tCO2-eq_GWP-100"
+# Its last year, three years before REFERENCE_YEAR
+CALUE_YEAR = 2017
+# The countries whose split among product groups is tabulated: the largest by CALUE's cropland
+# clearing
+CALUE_SHARE_COUNTRIES = 10
+# A product group under this share of a country's crop emissions on every side is not tabulated
+MINIMUM_TABULATED_SHARE = 0.05
+SPREADSHEET_NAMESPACE = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+RELATIONSHIP_ID = (
+    "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+)
+
+
+class CalueProcess(enum.StrEnum):
+    """The CALUE processes compared, as it spells them: land-use change by its destination.
+
+    Its peatland process is not read. It is FAOSTAT's drained organic soils, which the totals
+    section reads from FAOSTAT itself, and peat fires.
+    """
+
+    LUC_CROPS = "LUC-Crops"
+    LUC_PASTURE = "LUC-Pasture"
+
+
+class CalueProductGroup(enum.StrEnum):
+    """The CALUE product groups our commodities fall in, as it spells them."""
+
+    BEEF = "Beef"
+    CEREALS = "Cereals"
+    DAIRY = "Dairy"
+    FIBER = "Fiber"
+    FRUIT = "Fruit"
+    OIL_CROPS = "Oil Crops"
+    PULSES = "Pulses"
+    SPICES = "Spices"
+    SUGAR = "Sugar"
+    VEG = "Veg"
+
+
+CALUE_PRODUCT_GROUP_TO_PROCESS = {
+    CalueProductGroup.BEEF: CalueProcess.LUC_PASTURE,
+    CalueProductGroup.CEREALS: CalueProcess.LUC_CROPS,
+    CalueProductGroup.DAIRY: CalueProcess.LUC_PASTURE,
+    CalueProductGroup.FIBER: CalueProcess.LUC_CROPS,
+    CalueProductGroup.FRUIT: CalueProcess.LUC_CROPS,
+    CalueProductGroup.OIL_CROPS: CalueProcess.LUC_CROPS,
+    CalueProductGroup.PULSES: CalueProcess.LUC_CROPS,
+    CalueProductGroup.SPICES: CalueProcess.LUC_CROPS,
+    CalueProductGroup.SUGAR: CalueProcess.LUC_CROPS,
+    CalueProductGroup.VEG: CalueProcess.LUC_CROPS,
+}
+# The commodities in each group, from the paper's Extended Data Table 2, for every commodity a leg
+# emits. Several sit where their names do not suggest: seed cotton is an oil crop; coffee, cocoa,
+# tea, maté and tobacco are spices; natural rubber and kapok are fibers; nuts are pulses; roots,
+# tubers and melons are vegetables. OTHER_OILCROPS and OTHER_PULSES hold items of one group each.
+CALUE_PRODUCT_GROUP_TO_COMMODITY_IDS: dict[CalueProductGroup, tuple[int, ...]] = {
+    CalueProductGroup.BEEF: (
+        faostat.SPECIES_TO_MEAT_ITEM_CODE[faostat.Species.CATTLE],
+    ),
+    CalueProductGroup.CEREALS: (
+        15,  # wheat
+        27,  # rice
+        44,  # barley
+        56,  # maize (corn)
+        71,  # rye
+        75,  # oats
+        79,  # millet
+        83,  # sorghum
+        89,  # buckwheat
+        92,  # quinoa
+        94,  # fonio
+        97,  # triticale
+        101,  # canary seed
+        103,  # mixed grain
+        108,  # cereals n.e.c.
+    ),
+    CalueProductGroup.DAIRY: (
+        faostat.SPECIES_TO_MILK_ITEM_CODE[faostat.Species.CATTLE],
+    ),
+    CalueProductGroup.FIBER: (
+        310,  # kapok fruit
+        771,  # flax, raw or retted
+        777,  # true hemp, raw or retted
+        780,  # jute, raw or retted
+        782,  # kenaf, and other textile bast fibres, raw or retted
+        788,  # ramie, raw or retted
+        789,  # sisal, raw
+        800,  # agave fibres, raw, n.e.c.
+        809,  # abaca, manila hemp, raw
+        821,  # other fibre crops, raw, n.e.c.
+        836,  # natural rubber in primary forms
+    ),
+    CalueProductGroup.FRUIT: (
+        461,  # locust beans (carobs)
+        486,  # bananas
+        489,  # plantains and cooking bananas
+        490,  # oranges
+        495,  # tangerines, mandarins, clementines
+        497,  # lemons and limes
+        507,  # pomelos and grapefruits
+        512,  # other citrus fruit, n.e.c.
+        515,  # apples
+        521,  # pears
+        523,  # quinces
+        526,  # apricots
+        530,  # sour cherries
+        531,  # cherries
+        534,  # peaches and nectarines
+        536,  # plums and sloes
+        541,  # other stone fruits
+        544,  # strawberries
+        547,  # raspberries
+        549,  # gooseberries
+        550,  # currants
+        552,  # blueberries
+        554,  # cranberries
+        558,  # other berries and fruits of the genus vaccinium n.e.c.
+        560,  # grapes
+        569,  # figs
+        571,  # mangoes, guavas and mangosteens
+        572,  # avocados
+        574,  # pineapples
+        577,  # dates
+        587,  # persimmons
+        591,  # cashewapple
+        592,  # kiwi fruit
+        600,  # papayas
+        603,  # other tropical fruits, n.e.c.
+        619,  # other fruits, n.e.c.
+    ),
+    CalueProductGroup.OIL_CROPS: (
+        taxonomy.InventedCommodityId.OTHER_OILCROPS,
+        236,  # soya beans
+        242,  # groundnuts, excluding shelled
+        249,  # coconuts, in shell
+        254,  # oil palm fruit
+        260,  # olives
+        263,  # karite nuts (sheanuts)
+        265,  # castor oil seeds
+        267,  # sunflower seed
+        270,  # rape or colza seed
+        275,  # tung nuts
+        280,  # safflower seed
+        289,  # sesame seed
+        292,  # mustard seed
+        296,  # poppy seed
+        299,  # melonseed
+        328,  # seed cotton, unginned
+        333,  # linseed
+        336,  # hempseed
+        339,  # other oil seeds, n.e.c.
+    ),
+    CalueProductGroup.PULSES: (
+        taxonomy.InventedCommodityId.OTHER_PULSES,
+        176,  # beans, dry
+        181,  # broad beans and horse beans, dry
+        187,  # peas, dry
+        191,  # chick peas, dry
+        195,  # cow peas, dry
+        197,  # pigeon peas, dry
+        201,  # lentils, dry
+        203,  # bambara beans, dry
+        205,  # vetches
+        210,  # lupins
+        211,  # other pulses n.e.c.
+        216,  # brazil nuts, in shell
+        217,  # cashew nuts, in shell
+        220,  # chestnuts, in shell
+        221,  # almonds, in shell
+        222,  # walnuts, in shell
+        223,  # pistachios, in shell
+        225,  # hazelnuts, in shell
+        234,  # other nuts (excluding wild edible nuts and groundnuts), in shell, n.e.c.
+    ),
+    CalueProductGroup.SPICES: (
+        224,  # kola nuts
+        226,  # areca nuts
+        459,  # chicory roots
+        656,  # coffee, green
+        661,  # cocoa beans
+        667,  # tea leaves
+        671,  # maté leaves
+        677,  # hop cones
+        687,  # pepper (Piper spp.), raw
+        689,  # chillies and peppers, dry (Capsicum spp., Pimenta spp.), raw
+        692,  # vanilla, raw
+        693,  # cinnamon and cinnamon-tree flowers, raw
+        698,  # cloves (whole stems), raw
+        702,  # nutmeg, mace, cardamoms, raw
+        711,  # anise, badian, coriander, cumin, caraway, fennel and juniper berries, raw
+        720,  # ginger, raw
+        723,  # other stimulant, spice and aromatic crops, n.e.c.
+        748,  # peppermint, spearmint
+        754,  # pyrethrum, dried flowers
+        826,  # unmanufactured tobacco
+    ),
+    CalueProductGroup.SUGAR: (
+        156,  # sugar cane
+        157,  # sugar beet
+        161,  # other sugar crops n.e.c.
+    ),
+    CalueProductGroup.VEG: (
+        116,  # potatoes
+        122,  # sweet potatoes
+        125,  # cassava, fresh
+        135,  # yautia
+        136,  # taro
+        137,  # yams
+        149,  # edible roots and tubers with high starch or inulin content, n.e.c., fresh
+        358,  # cabbages
+        366,  # artichokes
+        367,  # asparagus
+        372,  # lettuce and chicory
+        373,  # spinach
+        388,  # tomatoes
+        393,  # cauliflowers and broccoli
+        394,  # pumpkins, squash and gourds
+        397,  # cucumbers and gherkins
+        399,  # eggplants (aubergines)
+        401,  # chillies and peppers, green (Capsicum spp. and Pimenta spp.)
+        402,  # onions and shallots, green
+        403,  # onions and shallots, dry (excluding dehydrated)
+        406,  # green garlic
+        414,  # other beans, green
+        417,  # peas, green
+        420,  # broad beans and horse beans, green
+        423,  # string beans
+        426,  # carrots and turnips
+        430,  # okra
+        446,  # green corn (maize)
+        449,  # mushrooms and truffles
+        463,  # other vegetables, fresh n.e.c.
+        567,  # watermelons
+        568,  # cantaloupes and other melons
+    ),
+}
+COMMODITY_ID_TO_CALUE_PRODUCT_GROUP = {
+    commodity_id: product_group
+    for product_group, commodity_ids in CALUE_PRODUCT_GROUP_TO_COMMODITY_IDS.items()
+    for commodity_id in commodity_ids
+}
+assert len(COMMODITY_ID_TO_CALUE_PRODUCT_GROUP) == sum(
+    len(commodity_ids)
+    for commodity_ids in CALUE_PRODUCT_GROUP_TO_COMMODITY_IDS.values()
+), "a commodity is in two CALUE product groups"
+# Every commodity a leg emits has a group, except our own codes: what no commodity is charged with,
+# the pasture no grazer takes, and the proxy leg's fodder crops, which are not among CALUE's
+# crops. OTHER_OILCROPS and OTHER_PULSES are our codes for FAOSTAT items, so they do.
+assert set(COMMODITY_ID_TO_CALUE_PRODUCT_GROUP) == (
+    {
+        commodity_id
+        for commodity_name_to_commodity_id in (
+            taxonomy.METHODOLOGY_TO_COMMODITY_NAME_TO_COMMODITY_ID.values()
+        )
+        for commodity_id in commodity_name_to_commodity_id.values()
+    }
+    - set(taxonomy.InventedCommodityId)
+) | {
+    taxonomy.InventedCommodityId.OTHER_OILCROPS,
+    taxonomy.InventedCommodityId.OTHER_PULSES,
+}
+# The pasture no grazer takes is pasture clearing all the same, so it counts toward the national
+# pasture total though it has no group
+COMMODITY_ID_TO_CALUE_PROCESS = {
+    commodity_id: CALUE_PRODUCT_GROUP_TO_PROCESS[product_group]
+    for commodity_id, product_group in COMMODITY_ID_TO_CALUE_PRODUCT_GROUP.items()
+} | {taxonomy.InventedCommodityId.PASTURE: CalueProcess.LUC_PASTURE}
+# CALUE's countries by FAOSTAT's 2019 names: those `iso3166` does not know by its own
+CALUE_AREA_TO_ISO_3166 = {
+    "Bolivia (Plurinational State of)": "BOL",
+    "British Virgin Islands": "VGB",
+    "China, Hong Kong SAR": "HKG",
+    "China, Macao SAR": "MAC",
+    "China, Taiwan Province of": "TWN",
+    "China, mainland": "CHN",
+    "Czech Republic": "CZE",
+    "Democratic People's Republic of Korea": "PRK",
+    "Democratic Republic of the Congo": "COD",
+    "Iran (Islamic Republic of)": "IRN",
+    "Micronesia (Federated States of)": "FSM",
+    "Nauru": "NRU",
+    "Occupied Palestinian Territory": "PSE",
+    "Republic of Korea": "KOR",
+    "Republic of Moldova": "MDA",
+    "Swaziland": "SWZ",
+    "The former Yugoslav Republic of Macedonia": "MKD",
+    "Turkey": "TUR",
+    "United Kingdom": "GBR",
+    "United Republic of Tanzania": "TZA",
+    "United States Virgin Islands": "VIR",
+    "Venezuela (Bolivarian Republic of)": "VEN",
+    "Wallis and Futuna Islands": "WLF",
+}
+# States dissolved before CALUE_YEAR, which carry nothing in it
+CALUE_DISSOLVED_AREAS = frozenset(
+    {
+        "Belgium-Luxembourg",
+        "Czechoslovakia",
+        "Ethiopia PDR",
+        "Netherlands Antilles",
+        "Pacific Islands Trust Territory",
+        "Serbia and Montenegro",
+        "Sudan (former)",
+        "USSR",
+        "Yugoslav SFR",
+    }
+)
+
+
+def get_xlsx_cells(
+    row: ElementTree.Element, shared_strings: list[str]
+) -> dict[str, str]:
+    """One row's values, keyed by column letters.
+
+    A text cell holds an index into the shared strings and a number cell holds the number; a cell
+    with no type is a number. A cell of any other type, or holding nothing, is not expected and
+    fails here.
+    """
+    cells = {}
+    for cell in row:
+        value = cell.findtext(f"{SPREADSHEET_NAMESPACE:s}v")
+        attributes = {"t": "n"} | cell.attrib
+        assert value is not None and attributes["t"] in {"n", "s"}, (
+            f"cell {attributes['r']:s} is of type {attributes['t']:s} holding {value!r}; "
+            "only text and numbers are read"
+        )
+        cells[attributes["r"].rstrip(string.digits)] = (
+            shared_strings[int(value)] if attributes["t"] == "s" else value
+        )
+    return cells
+
+
+def iter_xlsx_rows(
+    path: pathlib.Path, sheet_name: str
+) -> collections.abc.Iterator[dict[str, str]]:
+    """Each row of one sheet of a workbook after its first, keyed by the first, as text.
+
+    An xlsx file is a zip of XML, which the standard library reads: the workbook names each sheet's
+    member, and a text cell holds an index into a table of shared strings. A row leaves an empty cell
+    out rather than leaving a gap, so a value is placed by its cell's column letters rather than its
+    position. Rows are cleared once read, which reads CALUE's 243 MB sheet in about 6 s and 33 MiB.
+    """
+    with zipfile.ZipFile(file=path) as archive:
+        shared_strings = [
+            "".join(item.itertext())
+            for item in ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
+        ]
+        relationship_id_to_target = {
+            relationship.attrib["Id"]: relationship.attrib["Target"]
+            for relationship in ElementTree.fromstring(
+                archive.read("xl/_rels/workbook.xml.rels")
+            )
+        }
+        (sheet,) = [
+            sheet
+            for sheet in ElementTree.fromstring(archive.read("xl/workbook.xml")).iter(
+                f"{SPREADSHEET_NAMESPACE:s}sheet"
+            )
+            if sheet.attrib["name"] == sheet_name
+        ]
+        # A writer gives the target relative to `xl/` or absolute within the archive
+        member = "xl/" + relationship_id_to_target[
+            sheet.attrib[RELATIONSHIP_ID]
+        ].removeprefix("/xl/")
+        with archive.open(member) as handle:
+            rows = (
+                element
+                for _, element in ElementTree.iterparse(handle)
+                if element.tag == f"{SPREADSHEET_NAMESPACE:s}row"
+            )
+            header = get_xlsx_cells(row=next(rows), shared_strings=shared_strings)
+            for row in rows:
+                yield {
+                    header[column]: value
+                    for column, value in get_xlsx_cells(
+                        row=row, shared_strings=shared_strings
+                    ).items()
+                }
+                row.clear()
+
+
+def read_calue() -> pandas.DataFrame:
+    """CALUE's cropland and pasture clearing in CALUE_YEAR, in tonnes of CO2, by country and product
+    group, with the comparability it is limited to attached to every row.
+
+    Its land-use change is CO2 alone, so its gases sum to it. A dissolved state carries nothing in
+    CALUE_YEAR and is left out; one that carried something would be emissions with no country, so
+    that is asserted rather than assumed.
+    """
+    rows = [
+        row
+        for row in iter_xlsx_rows(
+            path=pull.get_pulled_path(remote=pull.get_calue_remote()),
+            sheet_name=CALUE_SHEET_NAME,
+        )
+        if row["Process"] in CalueProcess
+    ]
+    frame = pandas.DataFrame(
+        {
+            "area": [row["Area"] for row in rows],
+            "process": [CalueProcess(row["Process"]) for row in rows],
+            "product_group": [row["Product Group"] for row in rows],
+            "tonnes": [float(row[f"Y{CALUE_YEAR:d}"]) for row in rows],
+        }
+    )
+    dissolved = frame["area"].isin(CALUE_DISSOLVED_AREAS)
+    assert not frame[dissolved]["tonnes"].any(), (
+        f"a state dissolved before {CALUE_YEAR:d} carries emissions in it: "
+        + ", ".join(sorted(set(frame[dissolved & (frame["tonnes"] != 0)]["area"])))
+    )
+    frame = frame[~dissolved]
+    frame["iso_3166"] = [
+        CALUE_AREA_TO_ISO_3166[area]
+        if area in CALUE_AREA_TO_ISO_3166
+        else iso3166.countries_by_name[area.upper()].alpha3
+        for area in frame["area"]
+    ]
+    areas = frame.groupby("iso_3166")["area"].nunique()
+    shared = sorted(areas[areas > 1].index)
+    assert not shared, f"ISOs claimed by several CALUE areas: {', '.join(shared)}"
+    frame = frame.groupby(["iso_3166", "process", "product_group"], as_index=False)[
+        ["tonnes"]
+    ].sum()
+    frame["source"] = schema.Source.CALUE
+    frame["comparability"] = schema.Comparability.PATTERN_ONLY
+    frame["discount_basis"] = schema.DiscountBasis.LEGACY
+    frame["gas_scope"] = schema.GasScope.CO2
+    frame["reporting_year"] = CALUE_YEAR
+    return frame
+
+
+def get_calue_comparable(table: pandas.DataFrame) -> pandas.DataFrame:
+    """The statistical and proxy legs' national emissions without peatland occupation, one row per
+    leg, country and commodity, with the CALUE process each falls in.
+
+    Peatland occupation is left out because CALUE's land-use change has no drainage in it. The direct
+    leg is left out because it is US-only, and an ordering of countries needs countries.
+    """
+    national = table[
+        table.index.get_level_values("admin_level") == schema.NATIONAL
+    ].reset_index()
+    national = national[
+        national["methodology"].isin(
+            [schema.STATISTICAL, schema.JURISDICTIONAL_DIRECT_PROXY]
+        )
+        & national["commodity_id"].isin(COMMODITY_ID_TO_CALUE_PROCESS)
+    ]
+    return pandas.DataFrame(
+        {
+            "methodology": national["methodology"],
+            "admin_id": national["admin_id"],
+            "commodity_id": national["commodity_id"],
+            "process": [
+                COMMODITY_ID_TO_CALUE_PROCESS[commodity_id]
+                for commodity_id in national["commodity_id"]
+            ],
+            "luc_only_tonnes": national["emissions_mt"]
+            - national["peatland_occupation_emissions_mt"],
+        }
+    )
+
+
+def get_calue_agreement(
+    calue: pandas.DataFrame, comparable: pandas.DataFrame
+) -> pandas.DataFrame:
+    """Per leg and process, whether the leg and CALUE agree on which countries emit the most, and the
+    two totals over the countries ranked.
+
+    Over the countries both hold where CALUE's flux is not zero: a country CALUE gives nothing, as it
+    gives Taiwan, is a gap in CALUE rather than a disagreement. A flux below zero stays, and ranks
+    last: CALUE's pasture flux is below zero for 80 countries in 2017, so dropping them would rank
+    only the countries where the two already agree that pasture clearing emits. The totals carry the
+    level that no rank does.
+    """
+    theirs = calue.groupby(["iso_3166", "process"], as_index=False)[["tonnes"]].sum()
+    merged = (
+        comparable.groupby(["methodology", "admin_id", "process"], as_index=False)[
+            ["luc_only_tonnes"]
+        ]
+        .sum()
+        .merge(
+            theirs[theirs["tonnes"] != 0],
+            left_on=["admin_id", "process"],
+            right_on=["iso_3166", "process"],
+        )
+    )
+    return pandas.DataFrame.from_records(
+        [
+            {
+                "methodology": methodology,
+                "process": process,
+                "countries": len(group),
+                "rank_correlation": float(
+                    group["luc_only_tonnes"].rank().corr(group["tonnes"].rank())
+                ),
+                "ours_tonnes": float(group["luc_only_tonnes"].sum()),
+                "calue_tonnes": float(group["tonnes"].sum()),
+            }
+            for (methodology, process), group in merged.groupby(
+                ["methodology", "process"]
+            )
+        ]
+    )
+
+
+def get_calue_findings(agreement: pandas.DataFrame) -> list[schema.Finding]:
+    """A leg and process where our ordering of countries and CALUE's do not describe the same one."""
+    return [
+        schema.Finding(
+            affected_rows=int(row["countries"]),
+            confidence=schema.Confidence.MEDIUM,
+            message=(
+                f"The {str(row['methodology']).lower().replace('_', ' '):s} leg and CALUE barely "
+                "agree on which countries emit the most "
+                f"from {row['process']!s}: a rank correlation of "
+                f"{float(row['rank_correlation']):+.2f} over {int(row['countries']):d} countries, "
+                f"under {MINIMUM_CROSS_COUNTRY_RANK_AGREEMENT:+.2f}. CALUE is {CALUE_YEAR:d}'s "
+                "flux from every past conversion, so its level does not compare with ours and its "
+                "ordering of countries is what this measures"
+            ),
+            severity=schema.Severity.ADVISORY,
+            slug="calue-ranks-countries-differently",
+        )
+        for row in agreement[
+            agreement["rank_correlation"] < MINIMUM_CROSS_COUNTRY_RANK_AGREEMENT
+        ].to_dict("records")
+    ]
+
+
+def get_calue_shares(
+    calue: pandas.DataFrame, comparable: pandas.DataFrame
+) -> pandas.DataFrame:
+    """Each product group's share of a country's crop emissions, per leg beside CALUE's, for the
+    CALUE_SHARE_COUNTRIES largest by CALUE's cropland clearing.
+
+    Report-only. CALUE's split is each country's harvested area, so a leg departing from it places
+    clearing where an area share cannot, rather than disagreeing with a measurement. Indexed by
+    (iso_3166, product_group), one column per leg and one for CALUE.
+    """
+    crops = calue[calue["process"] == CalueProcess.LUC_CROPS]
+    countries = (
+        crops.groupby("iso_3166")["tonnes"].sum().nlargest(CALUE_SHARE_COUNTRIES)
+    )
+    ours = comparable[
+        (comparable["process"] == CalueProcess.LUC_CROPS)
+        & comparable["admin_id"].isin(countries.index)
+    ]
+    tonnes = (
+        pandas.concat(
+            [
+                ours.assign(
+                    product_group=[
+                        COMMODITY_ID_TO_CALUE_PRODUCT_GROUP[commodity_id]
+                        for commodity_id in ours["commodity_id"]
+                    ]
+                )
+                .groupby(["admin_id", "product_group", "methodology"])[
+                    "luc_only_tonnes"
+                ]
+                .sum()
+                .unstack("methodology")
+                .rename_axis(index=["iso_3166", "product_group"]),
+                crops[crops["iso_3166"].isin(countries.index)]
+                .groupby(["iso_3166", "product_group"])["tonnes"]
+                .sum()
+                .rename(schema.Source.CALUE),
+            ],
+            axis=1,
+        )
+        .reindex(
+            columns=[
+                schema.STATISTICAL,
+                schema.JURISDICTIONAL_DIRECT_PROXY,
+                schema.Source.CALUE,
+            ]
+        )
+        .fillna(0.0)
+    )
+    shares = tonnes / tonnes.groupby(level="iso_3166").transform("sum")
+    # Largest country first, as `countries` is ordered
+    order = {iso_3166: position for position, iso_3166 in enumerate(countries.index)}
+    return shares[(shares >= MINIMUM_TABULATED_SHARE).any(axis=1)].sort_index(
+        key=lambda index: index.map(order), level="iso_3166", sort_remaining=False
     )

@@ -48,12 +48,15 @@ class Section(enum.StrEnum):
     drawn from, and because it carries the one BLOCKING finding measurable from the anchors alone: the
     pairs the pipeline cannot produce a comparable number for at all outrank any disagreement about
     a number it can. `COMPARISONS` carries the findings, which outrank the anchor tables inside it.
-    `TOTALS` comes last: it carries no findings, only our totals beside published ones.
+    `CALUE` follows it: an anchor whose level does not compare with ours, so it orders countries
+    rather than checking targets. `TOTALS` comes last: it carries no findings, only our totals
+    beside published ones.
     """
 
     ELIGIBLE = enum.auto()
     ANCHORS = enum.auto()
     COMPARISONS = enum.auto()
+    CALUE = enum.auto()
     TOTALS = enum.auto()
 
 
@@ -85,6 +88,11 @@ def get_document(
     )
 
     uncompared = prepare.get_uncompared_targets(comparisons=comparisons, table=table)
+    calue = prepare.read_calue()
+    calue_comparable = prepare.get_calue_comparable(table=table)
+    calue_agreement = prepare.get_calue_agreement(
+        calue=calue, comparable=calue_comparable
+    )
     eligible = prepare.get_eligible(commodity_id_to_name=commodity_id_to_name)
     rendered = {
         Section.ELIGIBLE: report.render_eligible(
@@ -113,6 +121,11 @@ def get_document(
                 commodity_id_to_name=commodity_id_to_name, deforestation=deforestation
             ),
             uncompared=uncompared,
+        ),
+        Section.CALUE: report.render_calue(
+            agreement=calue_agreement,
+            findings=prepare.get_calue_findings(agreement=calue_agreement),
+            shares=prepare.get_calue_shares(calue=calue, comparable=calue_comparable),
         ),
         Section.TOTALS: report.render_totals(
             iso_3166s=tuple(
@@ -158,7 +171,7 @@ def main() -> int:
     parser.add_argument(
         "--overwrite",
         action="append",
-        choices=("faostat", "wri"),
+        choices=("calue", "faostat", "wri"),
         default=[],
         help="pull stage only: re-retrieve this source even where the digest matches",
     )

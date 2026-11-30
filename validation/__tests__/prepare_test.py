@@ -4,6 +4,9 @@ A target standing on an anchor row that contradicts itself is the one outcome th
 so it is asserted against invented shares rather than waiting for a source to regress.
 """
 
+import pathlib
+import zipfile
+
 import pandas
 
 from validation import prepare, schema
@@ -107,3 +110,93 @@ def test_leg_totals_keep_dropped_out_of_the_total_and_the_direct_leg_out_of_the_
             (schema.WORLD, schema.EmissionPool.TOTAL), schema.JURISDICTIONAL_DIRECT
         ]
     )
+
+
+def test_an_xlsx_value_lands_in_its_column_when_a_cell_before_it_is_empty(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A row leaves an empty cell out rather than leaving a gap, so reading values by position would
+    shift every one after it into the wrong column. The sheet is found by name, through a target
+    given relative to `xl/`, past a sheet whose target is absolute."""
+    namespace = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    relationships = (
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    )
+    path = tmp_path / "workbook.xlsx"
+    with zipfile.ZipFile(file=path, mode="w") as archive:
+        archive.writestr(
+            "xl/sharedStrings.xml",
+            f"<sst {namespace:s}><si><t>Area</t></si><si><t>Y2017</t></si>"
+            "<si><t>Note</t></si><si><r><t>Pa</t></r><r><t>raguay</t></r></si></sst>",
+        )
+        archive.writestr(
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships><Relationship Id='rId1' Target='/xl/worksheets/sheet1.xml'/>"
+            "<Relationship Id='rId2' Target='worksheets/sheet2.xml'/></Relationships>",
+        )
+        archive.writestr(
+            "xl/workbook.xml",
+            f"<workbook {namespace:s} {relationships:s}><sheets>"
+            "<sheet name='Other' sheetId='1' r:id='rId1'/>"
+            "<sheet name='Wanted' sheetId='2' r:id='rId2'/></sheets></workbook>",
+        )
+        archive.writestr(
+            "xl/worksheets/sheet1.xml",
+            f"<worksheet {namespace:s}><sheetData><row r='1'><c r='A1' t='s'><v>2</v></c></row>"
+            "</sheetData></worksheet>",
+        )
+        archive.writestr(
+            "xl/worksheets/sheet2.xml",
+            f"<worksheet {namespace:s}><sheetData>"
+            "<row r='1'><c r='A1' t='s'><v>0</v></c><c r='B1' t='s'><v>1</v></c>"
+            "<c r='C1' t='s'><v>2</v></c></row>"
+            "<row r='2'><c r='A2' t='s'><v>3</v></c><c r='C2'><v>4.5</v></c></row>"
+            "</sheetData></worksheet>",
+        )
+    assert list(prepare.iter_xlsx_rows(path=path, sheet_name="Wanted")) == [
+        {"Area": "Paraguay", "Note": "4.5"}
+    ]
+
+
+def test_calue_ranks_its_negative_countries_and_leaves_out_its_empty_ones() -> None:
+    """A flux below zero is a statement CALUE makes and ranks last; a zero is a country it says
+    nothing about, as it says nothing about Taiwan. Here the zero country would reverse the ordering
+    if it were ranked, and the negative one is what puts the agreement under the floor."""
+    calue = pandas.DataFrame.from_records(
+        [
+            {
+                "iso_3166": iso_3166,
+                "process": prepare.CalueProcess.LUC_PASTURE,
+                "tonnes": tonnes,
+            }
+            for iso_3166, tonnes in (
+                ("XAA", 3.0),
+                ("XAB", 2.0),
+                ("XAC", -1.0),
+                ("XAD", 0.0),
+            )
+        ]
+    )
+    comparable = pandas.DataFrame.from_records(
+        [
+            {
+                "methodology": schema.STATISTICAL,
+                "admin_id": admin_id,
+                "commodity_id": 867,
+                "process": prepare.CalueProcess.LUC_PASTURE,
+                "luc_only_tonnes": tonnes,
+            }
+            for admin_id, tonnes in (
+                ("XAA", 1.0),
+                ("XAB", 2.0),
+                ("XAC", 3.0),
+                ("XAD", 9.0),
+            )
+        ]
+    )
+    agreement = prepare.get_calue_agreement(calue=calue, comparable=comparable)
+    (row,) = agreement.to_dict("records")
+    assert row["countries"] == 3
+    assert row["rank_correlation"] == -1.0
+    (finding,) = prepare.get_calue_findings(agreement=agreement)
+    assert finding.affected_rows == 3

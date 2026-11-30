@@ -589,6 +589,80 @@ def render_totals(
     )
 
 
+def render_calue(
+    agreement: pandas.DataFrame,
+    findings: list[schema.Finding],
+    shares: pandas.DataFrame,
+) -> str:
+    """Each leg against CALUE: how each orders countries, then how each splits a country's crop
+    emissions among CALUE's product groups.
+
+    No controls: the ordering is guarded by its findings, and the split is a national harvested-area
+    share, which a leg placing clearing within a country is expected to depart from.
+    """
+    leg_names = {
+        schema.STATISTICAL: "statistical",
+        schema.JURISDICTIONAL_DIRECT_PROXY: "proxy",
+    }
+    ranks = [
+        [
+            leg_names[row["methodology"]],
+            str(row["process"]),
+            f"{int(row['countries']):d}",
+            format_number(precision=2, value=float(row["rank_correlation"])),
+            format_megatonnes(tonnes=float(row["ours_tonnes"])),
+            format_megatonnes(tonnes=float(row["calue_tonnes"])),
+        ]
+        for row in agreement.sort_values(["process", "methodology"]).to_dict("records")
+    ]
+    split = [
+        [
+            f"{row['iso_3166']!s} {row['product_group']!s}",
+            *[
+                format_number(precision=2, value=float(row[column]))
+                for column in (
+                    schema.STATISTICAL,
+                    schema.JURISDICTIONAL_DIRECT_PROXY,
+                    schema.Source.CALUE,
+                )
+            ],
+        ]
+        for row in shares.reset_index().to_dict("records")
+    ]
+    return "\n\n".join(
+        [
+            "### Each leg against CALUE",
+            render_findings(findings=findings),
+            format_markdown_table(
+                headers=(
+                    "Leg",
+                    "CALUE process",
+                    "countries",
+                    "rank correlation",
+                    "ours (Mt)",
+                    "CALUE (Mt)",
+                ),
+                rows=ranks,
+            ),
+            format_markdown_table(
+                headers=("Country and product group", "statistical", "proxy", "CALUE"),
+                rows=split,
+            ),
+            "_CALUE (Hong et al. 2021) is the BLUE bookkeeping model's 2017 flux from every past "
+            "conversion, with regrowth on abandoned land kept apart, where ours are 20 years of "
+            "conversions linearly discounted to 2020, so its cropland tonnes run several times ours "
+            "and only the ordering of countries compares. Its pasture flux is below zero in many "
+            "countries, which rank last. Ours leave out peatland occupation, the proxy leg's fodder crops "
+            "and what no commodity is charged with. The second table is each product group's share "
+            "of a country's crop emissions, for the largest countries by CALUE's cropland clearing. "
+            "CALUE splits that clearing by each country's harvested area and its pasture clearing "
+            "by livestock head counts over density, pigs and chickens included. Its groups put seed "
+            "cotton among oil crops; coffee, cocoa, tea and tobacco among spices; natural rubber "
+            "among fibers; and nuts among pulses._",
+        ]
+    )
+
+
 def render(
     comparisons: pandas.DataFrame,
     uncompared: targets.UncomparedTargets,
