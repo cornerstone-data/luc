@@ -97,7 +97,6 @@ def write_dask_dataset_to_zarr(dset: xarray.Dataset, path_to_zarr: str) -> None:
         future = client.compute(delayed, retries=5)
         distributed.progress(future, scheduler=client.scheduler.address)
         future.result()
-        logger.info(f"Finished writing to {path_to_zarr=:s}")
 
 
 def open_zarr_to_dask_dataset(path_to_zarr: str) -> xarray.Dataset:
@@ -206,6 +205,7 @@ class ZarrCacher:
         write_dask_dataset_to_zarr(dset=dset, path_to_zarr=self.uri)
         fs, path = fsspec.url_to_fs(url=self.complete_uri)
         fs.touch(path)
+        logger.info(f"Finished writing to path_to_zarr={self.uri:s}")
 
 
 class CacherDecoratorProtocol(typing.Protocol[R]):
