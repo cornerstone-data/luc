@@ -45,6 +45,7 @@ def write_dask_dataset_to_zarr(dset: xarray.Dataset, path_to_zarr: str) -> None:
 
     import dask.config
     import distributed
+    import distributed.core
     import rasterio
 
     from jdluc.config import Config
@@ -54,6 +55,10 @@ def write_dask_dataset_to_zarr(dset: xarray.Dataset, path_to_zarr: str) -> None:
     logging.getLogger("distributed").setLevel(logging.WARNING)
     logging.getLogger("distributed.scheduler").setLevel(logging.CRITICAL)
     logging.getLogger("gcsfs").setLevel(logging.WARNING)
+
+    # distributed caches handler signatures by bound method, which keeps every
+    # earlier write's closed Worker alive; clearing the cache frees them.
+    distributed.core._expects_comm.cache_clear()
 
     with (
         COMPUTE_LOCK,
