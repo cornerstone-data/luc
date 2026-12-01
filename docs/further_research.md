@@ -184,10 +184,10 @@ Peat makes up most of Canada's main factors:
 
 | Commodity | Factor (kg CO₂e/kg) | Peat share of the factor | Area on GNW peat | With the US's peat per kg |
 | --------- | ------------------: | -----------------------: | ---------------: | ------------------------: |
-| Wheat     |                1.61 |                      84% |              9% |                      0.30 |
-| Rapeseed  |                2.37 |                      87% |             10% |                      0.34 |
-| Oats      |                4.42 |                      91% |             22% |                      0.77 |
-| Beef      |               100.4 |                      92% |             15% |                      8.97 |
+| Wheat     |                1.61 |                      84% |               9% |                      0.30 |
+| Rapeseed  |                2.37 |                      87% |              10% |                      0.34 |
+| Oats      |                4.42 |                      91% |              22% |                      0.77 |
+| Beef      |               100.4 |                      92% |              15% |                      8.97 |
 
 **Potential impact:** Canada's crop and beef factors are probably overstated several-fold, and any footprint that sources canola, wheat, oats, pulses or beef from Canada carries it. Other coarse PEATMAP sources (Russia's 1:2,500,000 map, for one) haven't been checked for the same pattern.
 
