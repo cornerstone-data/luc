@@ -48,7 +48,7 @@ flowchart LR
 
 ## Compute platform and libraries
 
-Raster computation is expressed as lazy `xarray.Dataset` / `dask.array` graphs built with rioxarray and rasterio. GDAL VRTs align and resample every source onto the common grid; the statistical and proxy legs' steps down to the MapSPAM and CROPGRIDS grids are overlap-weighted means computed in dask (`geo.downscale_dset`), every band of a window together, so bands derived from the same inputs share their reads. Nothing materializes until a stage writes its result, at which point dask streams the computation tile-by-tile into the output store.
+Raster computation is expressed as lazy `xarray.Dataset` / `dask.array` graphs built with rioxarray and rasterio. GDAL VRTs align and resample every source onto the common grid; the statistical and proxy legs' steps down to the MapSPAM and CROPGRIDS grids are overlap-weighted means computed in dask (`geo.downscale_dset`), every band of a window together, so bands derived from the same inputs share their reads. Windows match the emit store's 4,096-cell chunks, so each chunk is read once. Nothing materializes until a stage writes its result, at which point dask streams the computation tile-by-tile into the output store.
 
 Each library earns its place:
 
@@ -134,21 +134,21 @@ Tests live in `jdluc/__tests__/` for the pipeline and `validation/__tests__/` fo
 
 The pipeline runs on a single dask-capable host — no distributed cluster. We started on a single host because it is the simplest thing that works, and the tooling choices above mean the pipeline is not *stuck* there: much of the computation is parallelizable, and the same code is portable to a cloud VM or any of a number of data orchestrators (which would also bring their own versioning, metadata, caching, and monitoring). Staying local keeps that option open rather than closing it. Because the entire pipeline is chunkable end to end, there is no known ceiling: the working set is a single 10° tile no matter how many tiles are requested, so scaling up is a question of wall-clock time and where it is run — not of whether the host can hold the data.
 
-The benchmark below is a global backfill, covering all 280 ten-degree tiles and the 221 countries the pipeline produces factors for. Each stage was timed on one of two hosts, an **`n2-standard-16` in `us-central1`** (the VM) or an **M4 MacBook (48 GB RAM)**, which is faster per core, in the v202609, v202610 or v202611 backfill:
+The benchmark below is a global backfill, covering all 280 ten-degree tiles and the 221 countries the pipeline produces factors for. Each stage was timed on one of two hosts, an **`n2-standard-16` in `us-central1`** (the VM) or an **M4 MacBook (48 GB RAM)**, which is faster per core, in one of the v202609 to v202612 backfills. Ingest and harmonize take no assessment year, so a backfill runs them once; emit, attribute and trace run once per assessment year, and their rows are for one year:
 
-| Stage                                   | Wall-clock | Measured                                 | Cached output                       | Output size       |
-| --------------------------------------- | ---------- | ---------------------------------------- | ----------------------------------- | ----------------- |
-| Ingest                                  | ~1 h       | VM, v202609                              | source tiles (COG)                  | 305 GiB           |
-| Harmonize                               | ~53 h      | VM, v202609, 16 dask workers             | common-grid `xarray.Dataset` (zarr) | 1.2 TiB           |
-| Emit                                    | ~22 h      | VM, v202611, two processes of 8 workers  | per-pixel emissions (zarr)          | 101 GiB (v202610) |
-| Attribute (Statistical)                 | ~24 h      | VM, v202611, two stages of two processes | downscale (zarr), rollup (parquet)  | 36 MiB (v202610)  |
-| Attribute (Jurisdictional Direct Proxy) | ~12 h      | VM, v202611                              | downscale (zarr), rollup (parquet)  | 66 MiB            |
-| Attribute (Jurisdictional Direct)       | ~30 m      | M4, v202610                              | rollup (parquet)                    | < 1 MiB           |
-| Trace                                   | ~3 m       | VM, v202611, one run per leg             | EF tables (parquet)                 | ~17 MiB           |
+| Stage                                   | Wall-clock | Measured                                | Cached output                       | Output size       |
+| --------------------------------------- | ---------- | --------------------------------------- | ----------------------------------- | ----------------- |
+| Ingest                                  | ~1 h       | VM, v202609                             | source tiles (COG)                  | 305 GiB           |
+| Harmonize                               | ~53 h      | VM, v202609, 16 dask workers            | common-grid `xarray.Dataset` (zarr) | 1.2 TiB           |
+| Emit                                    | ~24 h      | VM, v202612, two processes of 8 workers | per-pixel emissions (zarr)          | 101 GiB (v202610) |
+| Attribute (Statistical)                 | ~10.5 h    | VM, v202612, estimated, two processes   | downscale (zarr), rollup (parquet)  | 36 MiB (v202610)  |
+| Attribute (Jurisdictional Direct Proxy) | ~10 h      | VM, v202612, estimated, two processes   | downscale (zarr), rollup (parquet)  | 66 MiB            |
+| Attribute (Jurisdictional Direct)       | ~30 m      | M4, v202610                             | rollup (parquet)                    | < 1 MiB           |
+| Trace                                   | ~3 m       | VM, v202611, one run per leg            | EF tables (parquet)                 | ~17 MiB           |
 
-Emit ran at about 9.5 minutes a tile in each of its two processes. The statistical leg took about 6 minutes a tile for the downscale, which splits every emissions component by MapSPAM span, and about 12 seconds a province, 10 of them in the clip. It leaves out the statistical MapSPAM stack, which each tile builds once and caches (about 2.5 minutes a tile). The proxy leg's downscale, onto the coarser CROPGRIDS grid, took about 1 minute a tile on the M4 and about 4 on the VM, and its rollup about 2 seconds a province. On Linux, `jdluc` pins OpenBLAS, numpy's matrix library, to one thread when it is imported (`jdluc/__init__.py`); at OpenBLAS's default of a thread per core, the statistical downscale ran about 2.4 times slower on the VM.
+Emit ran at about 10 minutes a tile per process, per assessment year. The statistical downscale took about 3 minutes a tile on the VM (8–9 cores, 3–4 GB) and 1.2 on the M4, and its rollup about 3 seconds a province; the proxy downscale about 3 minutes on the VM and 1.2 on the M4, and its rollup about 2 seconds a province. The two estimated attribute rows are 279 tiles at the per-tile rates measured with the VM's CPU shared by three or four attribute processes (about 4.5 minutes statistical and 4.2 proxy, provinces included), split across two processes. On Linux, `jdluc` pins OpenBLAS, numpy's matrix library, to one thread when it is imported (`jdluc/__init__.py`); at OpenBLAS's default of a thread per core, the statistical downscale ran about 2.4 times slower on the VM.
 
-End-to-end ≈ **4 days** on a single host, or about a day and a half across three — harmonize and emit split into disjoint `--modulus` shards, attribute into disjoint country sets. Harmonize dominates.
+End-to-end ≈ **4 days** on a single host for one assessment year, or about a day and a half across three — harmonize and emit split into disjoint `--modulus` shards, attribute into disjoint country sets. Harmonize dominates. Each further assessment year adds emit, attribute and trace.
 
 Storage is dominated by harmonize, whose common-grid `xarray.Dataset` is 92% of the cache: it carries 56 bands of a dense 40,000-square grid per tile regardless of what that tile contains. Emit's per-pixel grid is an order of magnitude smaller, and the downscaled layers three orders smaller again — those are masked to cropland, so most chunks are entirely fill and are never written at all. Every parquet the pipeline produced in the v202609 backfill, across both legs and its 220 countries, came to 80 MiB.
 
