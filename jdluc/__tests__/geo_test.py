@@ -377,8 +377,8 @@ def test_get_weighted_sums(block: list[list[float]], expected: list[float]) -> N
     actual = get_weighted_sums(
         block=values,
         column_weights=numpy.array([[0.5, 1.0]]),
+        nodata=None,
         row_weights=numpy.array([[1.0, 0.5]]),
-        valid=numpy.isfinite(values),
     )
     # Assert the weighted sum and count before either is divided.
     numpy.testing.assert_allclose(actual[:, 0, 0], expected)
@@ -393,7 +393,7 @@ def test_get_weighted_sums(block: list[list[float]], expected: list[float]) -> N
             id="coarse cell edges cut through fine cells, as 30 m to 1/12° does",
         ),
         pytest.param(900, 3, id="coarse cell edges fall on fine cell edges"),
-        pytest.param(2_051, 3, id="multiple chunks with short final chunks"),
+        pytest.param(4_099, 3, id="multiple chunks with short final chunks"),
     ),
 )
 def test_downscale_dset_matches_a_gdal_average_warp(
@@ -405,9 +405,9 @@ def test_downscale_dset_matches_a_gdal_average_warp(
     # Every fine cell inside the top-left coarse cell is missing
     values[: fine_size // 2, : fine_size // 2] = numpy.nan
     # Set the short last chunks apart, so a chunk that is dropped or put in the wrong place
-    # changes the result (a no-op when the grid fits in one 2048-cell chunk)
-    values[2_048:, :] = 1_000
-    values[:, 2_048:] = 2_000
+    # changes the result (a no-op when the grid fits in one 4096-cell chunk)
+    values[4_096:, :] = 1_000
+    values[:, 4_096:] = 2_000
     fine_transform = rasterio.transform.from_origin(
         north=20, west=-90, xsize=10 / fine_size, ysize=10 / fine_size
     )

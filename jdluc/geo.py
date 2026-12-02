@@ -235,16 +235,29 @@ def get_overlap_weights(
 def get_weighted_sums(
     block: numpy.ndarray,
     column_weights: numpy.ndarray,
+    nodata: float | None,
     row_weights: numpy.ndarray,
-    valid: numpy.ndarray,
 ) -> numpy.ndarray:
     """The weighted sum of the valid values in `block` and the weighted count of them, as a
     (2, coarse rows, coarse columns) array, each fine cell counted by its share of the coarse cell.
+    A value is valid when it is finite and not `nodata`.
+
+    The rows are summed over 128 columns of `block` at a time. Temporaries the size of the whole
+    block are fresh memory the kernel zeroes page by page, which threads summing at once wait on;
+    a strip's temporaries are small enough to be reused.
     """
-    values_and_counts = numpy.stack([numpy.where(valid, block, 0), valid]).astype(
-        numpy.float64
-    )
-    return row_weights @ values_and_counts @ column_weights.T
+    row_sums = numpy.empty(shape=(2, row_weights.shape[0], block.shape[1]))
+    strip = 1 << 7  # 128
+    for start in range(0, block.shape[1], strip):
+        part = block[:, start : start + strip]
+        valid = numpy.isfinite(part)
+        if nodata is not None:
+            valid &= part != nodata
+        values_and_counts = numpy.stack([numpy.where(valid, part, 0), valid]).astype(
+            numpy.float64
+        )
+        row_sums[:, :, start : start + strip] = row_weights @ values_and_counts
+    return row_sums @ column_weights.T
 
 
 def downscale_dset(
@@ -263,10 +276,11 @@ def downscale_dset(
     no non-missing fine cell inside it is NaN. This matches GDAL's average resampling.
 
     The fine grid is read one window at a time, every variable's window computed together, so
-    variables derived from the same inputs share their reads and derivations. Each window adds
-    each variable's weighted sum and weighted count to the coarse cells it overlaps, and the means
-    are taken once every window is added in. So only one window of each variable is in memory at
-    once, never the whole fine grid.
+    variables derived from the same inputs share their reads and derivations. Each variable's
+    weighted sum and weighted count over the window are computed alongside its reads, on dask's
+    threads, and only those small sums come back. They are added to the coarse cells the window
+    overlaps, and the means are taken once every window is added in. So only one window of each
+    variable is in memory at once, never the whole fine grid.
     """
     import dask
     from rioxarray.rioxarray import affine_to_coords
@@ -290,7 +304,7 @@ def downscale_dset(
     name_to_sums = {
         name: numpy.zeros(shape=(2, height, width)) for name in dset.data_vars
     }
-    window = 1 << 11  # 2k
+    window = 1 << 12  # 4k
     for row_start in range(0, fine_height, window):
         row_stop = min(row_start + window, fine_height)
         rows = get_overlap_weights(
@@ -307,22 +321,23 @@ def downscale_dset(
                 fine_start=column_start,
                 fine_stop=column_stop,
             )
-            blocks = dask.compute(
+            window_sums = dask.compute(
                 *(
-                    dset[name].data[row_start:row_stop, column_start:column_stop]
+                    dask.delayed(get_weighted_sums)(
+                        block=dset[name].data[
+                            row_start:row_stop, column_start:column_stop
+                        ],
+                        column_weights=columns.weights,
+                        nodata=name_to_nodata[name],
+                        row_weights=rows.weights,
+                    )
                     for name in name_to_sums
                 )
             )
-            for (name, sums), block in zip(name_to_sums.items(), blocks, strict=True):
-                valid = numpy.isfinite(block)
-                if name_to_nodata[name] is not None:
-                    valid &= block != name_to_nodata[name]
-                sums[:, rows.coarse_cells, columns.coarse_cells] += get_weighted_sums(
-                    block=block,
-                    column_weights=columns.weights,
-                    row_weights=rows.weights,
-                    valid=valid,
-                )
+            for sums, sums_in_window in zip(
+                name_to_sums.values(), window_sums, strict=True
+            ):
+                sums[:, rows.coarse_cells, columns.coarse_cells] += sums_in_window
         logger.info(f"Downscaled rows {row_stop:d} of {fine_height:d}")
 
     coords = affine_to_coords(affine=affine, height=height, width=width)
