@@ -48,19 +48,13 @@ class Measure(enum.Enum):
     The name is NUMERATOR_OVER_DENOMINATOR. Where a pair is compared on both quantities, the
     emissions measure adds `_EMISSIONS`; the other names predate the quantity, and the value is what
     says which one they compare.
-
-    ORBAE_OVER_WRI contains no term of ours. A change in our pipeline moves SLUC_OVER_WRI and
-    SLUC_OVER_ORBAE together while leaving ORBAE_OVER_WRI unchanged, so an anchor revision is
-    distinguishable from a change in our own figures.
     """
 
     SLUC_OVER_WRI = (schema.Source.SLUC, schema.Source.WRI, schema.Quantity.EMISSIONS)
     SLUC_OVER_ORBAE = (schema.Source.SLUC, schema.Source.ORBAE, schema.Quantity.FACTOR)
-    ORBAE_OVER_WRI = (schema.Source.ORBAE, schema.Source.WRI, schema.Quantity.FACTOR)
     SLUC_OVER_JDLUC = (schema.Source.SLUC, schema.Source.JDLUC, schema.Quantity.FACTOR)
     # Orbae's every row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg
-    # too. Our leg is the numerator, matching every measure but ORBAE_OVER_WRI, which is
-    # anchor-against-anchor and has no term of ours.
+    # too. Our leg is the numerator, as in every measure.
     JDLUC_OVER_ORBAE = (
         schema.Source.JDLUC,
         schema.Source.ORBAE,

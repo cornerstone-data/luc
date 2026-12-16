@@ -21,7 +21,7 @@ from validation import schema, targets
 # Two distinct values are the whole point: a control frozen against anchors the run did not read
 # cannot have its movement attributed.
 SOURCE_VERSION = "ORBAE=fixture00000,WRI=fixture00000"
-SUPERSEDED_SOURCE_VERSION = "ORBAE=fixture00000,WRI=superseded00"
+SUPERSEDED_SOURCE_VERSION = "ORBAE=superseded00,WRI=fixture00000"
 
 
 def get_comparisons() -> pandas.DataFrame:
@@ -65,27 +65,6 @@ def get_comparisons() -> pandas.DataFrame:
             "tolerance": targets.DEFAULT_TOLERANCE,
             "worst_tier": schema.SourceTier.PULLED,
             "confidence": schema.Confidence.HIGH,
-        },
-        # Anchor-versus-anchor, and not a control here only because the two frozen rank controls
-        # below already cover that path. In targets.json five of these are frozen: both sides are
-        # external, so the pair can be baselined without a `trace` table.
-        {
-            "iso_3166": "XAB",
-            "commodity_id": 236,
-            "commodity_name": "Soya beans",
-            "emission_pool": schema.EmissionPool.FOREST,
-            "measure": targets.Measure.ORBAE_OVER_WRI,
-            "statistic": schema.Statistic.RANK_CORRELATION,
-            "numerator": 4.0,
-            "denominator": 5.0,
-            "comparability": schema.Comparability.PATTERN_ONLY,
-            "aggregation": schema.Aggregation.AS_PUBLISHED,
-            "coverage_fraction": 1.0,
-            "is_control": False,
-            "baseline": None,
-            "tolerance": targets.DEFAULT_TOLERANCE,
-            "worst_tier": schema.SourceTier.SUPPLIED,
-            "confidence": schema.Confidence.MEDIUM,
         },
         # Grassland exists only as the remainder, and has no external anchor at all
         {
@@ -153,7 +132,7 @@ def get_comparisons() -> pandas.DataFrame:
             "commodity_id": 236,
             "commodity_name": "Soya beans",
             "emission_pool": schema.EmissionPool.FOREST,
-            "measure": targets.Measure.ORBAE_OVER_WRI,
+            "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.500,
             "statistic": schema.Statistic.RANK_CORRELATION,
             "comparability": schema.Comparability.PATTERN_ONLY,
@@ -165,7 +144,7 @@ def get_comparisons() -> pandas.DataFrame:
             "worst_tier": schema.SourceTier.SUPPLIED,
             "confidence": schema.Confidence.MEDIUM,
         },
-        # Frozen against a WRI revision this run did not read. Its movement is large enough to fire
+        # Frozen against an anchor version this run did not read. Its movement is large enough to fire
         # on any tolerance, so what it exercises is that a moved anchor is reported as ADVISORY and
         # the movement is not attributed at all.
         {
@@ -173,7 +152,7 @@ def get_comparisons() -> pandas.DataFrame:
             "commodity_id": 236,
             "commodity_name": "Soya beans",
             "emission_pool": schema.EmissionPool.FOREST,
-            "measure": targets.Measure.ORBAE_OVER_WRI,
+            "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.900,
             "statistic": schema.Statistic.RANK_CORRELATION,
             "comparability": schema.Comparability.PATTERN_ONLY,
@@ -192,7 +171,7 @@ def get_comparisons() -> pandas.DataFrame:
             "commodity_id": 236,
             "commodity_name": "Soya beans",
             "emission_pool": schema.EmissionPool.FOREST,
-            "measure": targets.Measure.ORBAE_OVER_WRI,
+            "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.200,
             "statistic": schema.Statistic.RANK_CORRELATION,
             "comparability": schema.Comparability.PATTERN_ONLY,

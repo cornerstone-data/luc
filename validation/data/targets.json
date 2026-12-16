@@ -8,25 +8,19 @@
     "Orbae measures are rank controls, not level ones: our legs sit about 2x from Orbae per country",
     "and crop whichever of our years its rows meet, so `statistic` is RANK_CORRELATION and their",
     "tolerance is in correlation units.",
-    "ORBAE_OVER_WRI holds no term of ours, so movement in it means an anchor was revised rather than",
-    "the pipeline moving, and it is the one measure freezable from the anchors alone. Its cross-country",
-    "rank agreement is weakest for soy (+0.135) and oil palm (+0.018), which the per-country baselines",
-    "below measure every run rather than noting once.",
     "Deforestation figures in the reasons are WRI's for 2020, in Mt of CO2, at the pinned commit.",
     "They are linearly discounted over 20 years -- the same GHGP basis as ours, which is what makes",
     "them comparable -- and they are why a pair is here, not a result.",
-    "All fifty-five controls are frozen. The Orbae/WRI ranks were baselined from the anchors alone,",
-    "since both sides are external; the rest from the first comparison of our own figures, the",
-    "twenty-five on the proxy leg on the v202611 table. Those guard what the other thirty do not: the",
+    "All forty-eight controls are frozen, from the first comparison of our own figures, the",
+    "twenty-five on the proxy leg on the v202611 table. Those guard what the other twenty-three do not: the",
     "proxy leg's forest against WRI and its placement against Orbae (emissions ranks, which carry no",
     "production term), CROPGRIDS placement against the direct leg's US states, and how the two",
     "global legs split a country's total among crops, the only guard outside the USA that reaches",
     "grassland and peat. Twelve were re-baselined on the v202612 table (2020), where #46 and #48",
     "moved them: sLUC/jdLUC for USA wheat and sugar cane; proxy/sLUC for BRA and PRY soy and COD",
     "maize; sLUC/WRI for BRA and PRY soy; sLUC/Orbae for ARG maize, BRA and PRY soy, and USA maize and",
-    "cotton. The twenty-four Orbae controls were re-baselined against the 20261204 export on the",
-    "v202612 table, its 2023 and 2024 rows meeting our 2024: the seventeen on our legs moved by -0.11",
-    "to +0.12, and the seven Orbae/WRI ones did not move. Six of",
+    "cotton. The seventeen Orbae controls were re-baselined against the 20261204 export on the",
+    "v202612 table, its 2023 and 2024 rows meeting our 2024, and moved by -0.11 to +0.12. Six of",
     "the seven sLUC/WRI controls carrying an inherited figure reproduce it within its quoted",
     "precision, CAF MAIZE sitting 11% under. The three sLUC/jdLUC controls carrying one do not:",
     "peatland occupation is weighted by each crop's hectares rather than by its share of the",
@@ -98,19 +92,6 @@
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
           "note": "Fifth of the seven sLUC/Orbae ranks in the set, behind both Argentine pairs and US soy and maize.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.868,
-          "baseline_source_versions": {
-            "ORBAE": "b3be791fb2ab",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 16 shared provinces.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
@@ -207,19 +188,6 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.441,
-          "baseline_source_versions": {
-            "ORBAE": "b3be791fb2ab",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 16 shared provinces at 100% area coverage. The value is low because soy is the crop the two anchors agree least on, and freezing it is how a change in that disagreement surfaces.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
           "baseline": 0.175,
           "baseline_source_versions": {
             "WRI": "559fe23eb752"
@@ -252,7 +220,7 @@
         }
       ],
       "iso_3166": "PRY",
-      "reason": "15 Mt on 18 provinces at 100% coverage. Chaco dry forest rather than humid tropical, and soy holds constant against BRA, ARG and BOL. Holds the dry-forest/soy control slot, on two qualifications the other Chaco soy pairs lack: WRI's row here is self-consistent, at a deforestation-linked share of 0.669 of harvested area, and Orbae shares 16 of its provinces, enough to freeze the Orbae/WRI rank from the anchors alone."
+      "reason": "15 Mt on 18 provinces at 100% coverage. Chaco dry forest rather than humid tropical, and soy holds constant against BRA, ARG and BOL. Holds the dry-forest/soy control slot, on two qualifications the other Chaco soy pairs lack: WRI's row here is self-consistent, at a deforestation-linked share of 0.669 of harvested area, and Orbae shares 16 of its provinces, enough for a rank against Orbae."
     },
     {
       "basis": "ranked",
@@ -429,19 +397,6 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.738,
-          "baseline_source_versions": {
-            "ORBAE": "b3be791fb2ab",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 44 shared provinces, the widest join in the set.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
           "baseline": 0.92,
           "baseline_source_versions": {
             "ORBAE": "b3be791fb2ab"
@@ -499,19 +454,6 @@
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
           "note": "sLUC against the same anchor the jdLUC pair uses, so the two together separate method family from leg.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.443,
-          "baseline_source_versions": {
-            "ORBAE": "b3be791fb2ab",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 32 shared provinces, and the weakest anchor-against-anchor rank frozen here. The disagreement is a handful of states rather than a broad method difference: dropping the five worst-ranked puts it above the USA MAIZE pair.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
@@ -598,19 +540,6 @@
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
           "note": "sLUC against the same anchor the jdLUC pair uses, so the two together separate method family from leg. -0.059 where jdLUC reaches +0.904 over the same provinces against the same anchor: a third party built the jdLUC way ranks cotton the way our jdLUC leg does and not the way our statistical leg does, which is what makes the head-to-head above a finding about that leg rather than about the comparison. Rank rather than ratio, for the reason the jdLUC row gives.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.718,
-          "baseline_source_versions": {
-            "ORBAE": "b3be791fb2ab",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Baselined at +0.718 over 17 shared provinces at full coverage, from the anchors alone, the same way the maize and soy rows are. It contains no term of ours, so movement means an anchor was revised rather than the pipeline moving. Cotton is the second-strongest US rank agreement the two anchors reach, behind maize at +0.738 and ahead of soy at +0.443, which is what makes it worth freezing: a weak baseline would report noise. Tolerance is absolute, in correlation units.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
@@ -729,19 +658,6 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.886,
-          "baseline_source_versions": {
-            "ORBAE": "b3be791fb2ab",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 15 shared provinces.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
           "baseline": 1.042,
           "baseline_source_versions": {
             "WRI": "559fe23eb752"
@@ -804,19 +720,6 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.8,
-          "baseline_source_versions": {
-            "ORBAE": "b3be791fb2ab",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 15 shared provinces.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
           "baseline": 0.713,
           "baseline_source_versions": {
             "WRI": "559fe23eb752"
@@ -855,7 +758,7 @@
       "basis": "ranked",
       "commodity_id": 236,
       "iso_3166": "BOL",
-      "reason": "9 Mt on only 7 provinces, the thinnest provincial coverage carried, which is itself worth watching. Not a control, on three counts: WRI's row here contradicts itself, giving more deforestation-linked area than FAOSTAT reports harvested (share 1.123); only 3 provinces are shared with Orbae, below the five-province floor, so the Orbae/WRI rank cannot be frozen; and over those 3 the rank is -0.500. A control cannot rest on a row its own anchor disagrees with itself about, so PRY SOYBEAN holds the dry-forest/soy slot instead. This pair remains a target: agreement is a result, and thin coverage is worth watching."
+      "reason": "9 Mt on only 7 provinces, the thinnest provincial coverage carried, which is itself worth watching. Not a control, on two counts: WRI's row here contradicts itself, giving more deforestation-linked area than FAOSTAT reports harvested (share 1.123); and only 3 provinces are shared with Orbae, below the five-province floor. A control cannot rest on a row its own anchor disagrees with itself about, so PRY SOYBEAN holds the dry-forest/soy slot instead. This pair remains a target: agreement is a result, and thin coverage is worth watching."
     },
     {
       "basis": "control",

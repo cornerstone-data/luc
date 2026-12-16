@@ -168,8 +168,7 @@ def get_unevaluated_control_findings(
     `get_control_findings` reads the expectation attached to a row, so a control whose row was never
     built is not read at all. `prepare.get_uncompared_targets` does not cover it either: that is
     keyed on the target, and a target keeps its place in the tables on whichever of its measures
-    reads no `trace` table -- USA MAIZE reports an ORBAE_OVER_WRI sitting on its baseline while the
-    three controls that read one say nothing at all.
+    was compared, while the controls on its others say nothing at all.
 
     ADVISORY, and one finding for all of them. Why a control did not fire is a question the coverage
     section already answers -- its country was not in the table, or no anchor reached the pair --

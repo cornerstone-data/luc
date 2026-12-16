@@ -35,17 +35,8 @@ logger = logging.getLogger(__name__)
 # convention: a reporting year names where the LSRS 20-year window sits, so 2020 covers loss years
 # 2001-2020, which is the span our own lookback covers. See WRI_REPORTING_YEARS.
 REFERENCE_YEAR = 2020
-# Below this a median is one or two countries and says more about them than about the crop.
-MINIMUM_COUNTRIES = 5
-# Below this two sources are not describing the same ordering, applied to the NATIONAL,
-# cross-country agreement per crop that `get_anchor_shape_agreement` measures. Set well under WRI's
-# +0.961 self-agreement across the same offset, so only a real method difference trips it.
-#
-# The provincial, within-country correlations `iter_orbae_wri_comparisons` yields are a different
-# quantity and are deliberately NOT gated on this -- they are floored on MINIMUM_PROVINCES alone. A
-# control measures movement, not agreement, so a weakly-agreeing pair still guards: USA soybean is
-# frozen at +0.443 precisely so that a change in how much the two anchors disagree surfaces on every
-# run.
+# Below this our ordering of countries and CALUE's are not describing the same one, which is what
+# `get_calue_findings` reports.
 MINIMUM_CROSS_COUNTRY_RANK_AGREEMENT = 0.5
 # Below this a rank correlation says more about which provinces happen to be shared than about the two
 # sources. BOL soybean has three and is deliberately left uncompared.
@@ -132,13 +123,6 @@ assert (
     == set(WRI_CROP_CODE_TO_COMMODITY_ID) | WRI_GROUP_CROP_CODES
 )
 WRI_COMMODITY_IDS = frozenset(WRI_CROP_CODE_TO_COMMODITY_ID.values())
-# Each commodity WRI publishes as one crop, to that crop's code. Coffee and millet, which WRI
-# publishes as two crops each, have no single factor file to read.
-COMMODITY_ID_TO_WRI_CROP_CODE = {
-    commodity_id: crop_code
-    for crop_code, commodity_id in WRI_CROP_CODE_TO_COMMODITY_ID.items()
-    if list(WRI_CROP_CODE_TO_COMMODITY_ID.values()).count(commodity_id) == 1
-}
 # Orbae's commodities, by its own spelling, to their commodity ids. Coffee is green coffee, as
 # FAOSTAT's item is, and beef cattle the cattle meat `trace` prices the herd in, though Orbae's beef
 # factor is per kg of live weight where ours is per kg of carcass: a level does not compare, a rank
@@ -619,84 +603,6 @@ def get_target_anchor_consistency_findings(
     return findings
 
 
-def get_anchor_shape_agreement() -> pandas.DataFrame:
-    """Per crop, whether Orbae and WRI agree on which countries have the highest factor.
-
-    Rank rather than ratio, because most Orbae rows are three or four years from WRI's 2020. That
-    offset is affordable for rank and not for level: WRI's own provincial rank holds at +0.961 from
-    2020 to 2023 while its national level moves 1.25x at the median, so a rank disagreement here is
-    method rather than vintage.
-
-    National grain only. Both sources key countries on ISO 3166, so this needs no key map, where a
-    provincial comparison would need a third fuzzy-matched artifact.
-    """
-    national = read_orbae()
-    national = national[national["admin_level"] == schema.NATIONAL]
-    rows = []
-    for commodity_id, crop_name in COMMODITY_ID_TO_WRI_CROP_CODE.items():
-        group = national[national["commodity_id"] == commodity_id]
-        wri = read_wri_national_emissions()
-        wri = wri[(wri["crop_name"] == crop_name) & (wri["year"] == REFERENCE_YEAR)]
-        merged = group[["iso_3166", "ef_kg_per_kg"]].merge(
-            wri[wri["ef_kg_per_kg"] > 0][["iso_3166", "ef_kg_per_kg"]],
-            on="iso_3166",
-            suffixes=("_orbae", "_wri"),
-        )
-        if len(merged) < MINIMUM_COUNTRIES:
-            continue
-        rows.append(
-            {
-                "crop_name": crop_name,
-                "countries": len(merged),
-                "rank_correlation": merged["ef_kg_per_kg_orbae"]
-                .rank()
-                .corr(merged["ef_kg_per_kg_wri"].rank()),
-                "median_level_ratio": (
-                    merged["ef_kg_per_kg_orbae"] / merged["ef_kg_per_kg_wri"]
-                ).median(),
-            }
-        )
-    return pandas.DataFrame(rows).sort_values("rank_correlation")
-
-
-def get_anchor_disagreement_findings(
-    agreement: pandas.DataFrame,
-) -> list[schema.Finding]:
-    """Crops where the two external anchors disagree with each other more than usefully.
-
-    This is an anchor-quality row, not a pipeline gap: it says the two sources cannot corroborate each
-    other for these crops, so neither can be treated as independent confirmation of the other. It is
-    measurable from the anchors alone, which is why it is seeded rather than waiting.
-    """
-    weak = agreement[
-        agreement["rank_correlation"] < MINIMUM_CROSS_COUNTRY_RANK_AGREEMENT
-    ]
-    if not len(weak):
-        return []
-    named = ", ".join(
-        f"{row['crop_name']!s} {float(row['rank_correlation']):+.2f} over "
-        f"{int(row['countries']):d} countries"
-        for row in weak.to_dict("records")
-    )
-    return [
-        schema.Finding(
-            affected_rows=int(weak["countries"].sum()),
-            confidence=schema.Confidence.MEDIUM,
-            message=(
-                f"Orbae and WRI barely agree on which countries carry the highest factor for "
-                f"{len(weak):d} of {len(agreement):d} shared crops: {named:s}. WRI's own provincial "
-                "rank holds at +0.961 across three years of its own, so this is method rather than "
-                "vintage. For these crops the two anchors cannot corroborate each other, so an "
-                "agreement with either is not independent confirmation, and the Orbae control "
-                "measures are rank controls rather than level ones, and `ORBAE_OVER_WRI` is where "
-                "this disagreement gets measured on every run"
-            ),
-            severity=schema.Severity.ADVISORY,
-            slug="external-anchors-disagree-on-shape",
-        )
-    ]
-
-
 def get_orbae_admin_ids() -> dict[tuple[str, str], str]:
     """(iso_3166, Orbae province name) to the World Bank `admin_id` a `trace` table is keyed on.
 
@@ -710,94 +616,6 @@ def get_orbae_admin_ids() -> dict[tuple[str, str], str]:
         (key.split(":", 1)[0], key.split(":", 1)[1]): admin_id
         for key, admin_id in matched.items()
     }
-
-
-def get_orbae_gadm_ids() -> dict[tuple[str, str], str]:
-    """The same provinces carried one hop further, to GADM `GID_1`, for joining against WRI.
-
-    WRI keys on GADM where our own rows never do, so this is the World Bank map above composed with
-    the GADM one. A province the second map cannot reach is dropped rather than guessed at; the map's
-    own `unmatched` block records which, so the gap is a number and not a surprise.
-    """
-    keys = json.loads((pull.DATA / "gadm_to_world_bank_admin_1.json").read_text())[
-        "matched"
-    ]
-    world_bank_to_gadm = {
-        world_bank_id: gadm_id for gadm_id, world_bank_id in keys.items()
-    }
-    return {
-        key: world_bank_to_gadm[admin_id]
-        for key, admin_id in get_orbae_admin_ids().items()
-        if admin_id in world_bank_to_gadm
-    }
-
-
-def iter_orbae_wri_comparisons(
-    minimum_provinces: int = MINIMUM_PROVINCES,
-) -> collections.abc.Iterator[dict[str, object]]:
-    """Orbae against WRI, one row per (country, crop), as a provincial rank correlation.
-
-    The only comparison with no term of ours, because both sides are external. Rank rather than
-    ratio: most Orbae rows are three or four years from WRI's 2020, and from 2020 to 2023 WRI's own
-    provincial level moves 1.36x at the median while its provincial rank holds at +0.961.
-
-    FOREST pool throughout, since WRI is forest-only -- comparing its factor against Orbae's total
-    would be the category mismatch that makes the URY 35x and CAN 109x rows meaningless.
-    """
-    gadm_ids = get_orbae_gadm_ids()
-    provincial = read_orbae()
-    provincial = provincial[provincial["admin_level"] == schema.PROVINCIAL]
-    for commodity_id, crop_code in COMMODITY_ID_TO_WRI_CROP_CODE.items():
-        for iso_3166, group in provincial[
-            provincial["commodity_id"] == commodity_id
-        ].groupby("iso_3166"):
-            # A province with no committed key is dropped here rather than joined loosely; the map's
-            # own `unmatched` block records which, so the gap is a number and not a surprise.
-            resolved = pandas.Series(
-                [
-                    gadm_ids.get((str(iso_3166), name))
-                    for name in group["jurisdiction_name"]
-                ],
-                dtype="object",
-                index=group.index,
-            )
-            left = group.assign(gadm_id=resolved)
-            left = left[resolved.notna() & (left["forest_kg_per_kg"] > 0)]
-            path = pull.get_pulled_path(
-                remote=pull.get_wri_factor_remote(
-                    crop_code=crop_code,
-                    gas_scope="CO2",
-                    grain=pull.get_grain(grain_name="provincial"),
-                )
-            )
-            wri = pandas.read_csv(path).rename(columns={"GID_1": "gadm_id"})
-            merged = left[["gadm_id", "forest_kg_per_kg"]].merge(
-                wri[wri[f"EF_{REFERENCE_YEAR:d}"] > 0][
-                    ["gadm_id", f"EF_{REFERENCE_YEAR:d}"]
-                ],
-                on="gadm_id",
-            )
-            if len(merged) >= minimum_provinces:
-                yield {
-                    "iso_3166": str(iso_3166),
-                    "commodity_id": commodity_id,
-                    "emission_pool": schema.EmissionPool.FOREST,
-                    "measure": targets.Measure.ORBAE_OVER_WRI,
-                    "statistic": schema.Statistic.RANK_CORRELATION,
-                    "ratio": float(
-                        merged["forest_kg_per_kg"]
-                        .rank()
-                        .corr(merged[f"EF_{REFERENCE_YEAR:d}"].rank())
-                    ),
-                    "provinces": len(merged),
-                    "comparability": schema.Comparability.PATTERN_ONLY,
-                    "aggregation": schema.Aggregation.AS_PUBLISHED,
-                    "coverage_fraction": len(merged) / len(group),
-                    # Both sides external, so no term of ours is in it; MEDIUM rather than HIGH because rank
-                    # is a weaker claim than level and Orbae is a supplied file rather than a pinned pull.
-                    "confidence": schema.Confidence.MEDIUM,
-                    "worst_tier": schema.SourceTier.SUPPLIED,
-                }
 
 
 def get_orbae_export_version() -> str:
@@ -820,9 +638,7 @@ def get_orbae_export_version() -> str:
 def get_anchor_versions(measure: targets.Measure) -> dict[str, str]:
     """The identity of every external anchor a measure divides, keyed by `schema.Source` name.
 
-    Our own legs are absent rather than null, since the `trace` table identifies them. That
-    makes ORBAE_OVER_WRI the case this exists for: it has no term of ours, so these versions are its
-    whole identity, and a change in them is the only thing that can move it.
+    Our own legs are absent rather than null, since the `trace` table identifies them.
     """
     versions = {}
     for source in (measure.numerator, measure.denominator):
@@ -1083,9 +899,8 @@ def iter_trace_wri_comparisons(
 
     **The cost is the provincial grain, and WRI's release cannot avoid it.** Provincially it publishes
     a factor and no production, so no provincial `LD` can be recovered -- the intensity was the only
-    route to one, and the intensity is what carries the share. The provincial factors keep the one job
-    where that does not bite: `iter_orbae_wri_comparisons`, which is anchor against anchor, so the
-    share sits on both sides of the ratio and cancels.
+    route to one, and the intensity is what carries the share. The provincial factors are read only to
+    count the provinces WRI covers, for eligibility (`get_provincial_unit_counts`).
 
     CO2e on both sides, which the national grain is what buys: WRI publishes CO2e nationally and CO2
     only provincially, so only a national comparison matches our own CO2e.
@@ -1296,9 +1111,8 @@ def get_comparisons(
 ) -> pandas.DataFrame:
     """Every comparison this run can make, with its control expectation attached.
 
-    One row per (target, pool, measure, statistic). Orbae-against-WRI reads nothing from `table`, both sides
-    being external; our legs against Orbae read `every_year_table`, the whole `trace` table; every
-    other measure reads `table`, its `schema.ASSESSMENT_YEAR` rows. A measure with no row is absent
+    One row per (target, pool, measure, statistic). Our legs against Orbae read `every_year_table`,
+    the whole `trace` table; every other measure reads `table`, its `schema.ASSESSMENT_YEAR` rows. A measure with no row is absent
     rather than null, so `render_coverage` reports the targets no comparison reached.
 
     `deforestation` rides along so each row carries whether its own anchor is self-consistent. That
@@ -1307,8 +1121,7 @@ def get_comparisons(
     it is a number, and it is the row's own anchor that is wrong rather than us.
     """
     frame = pandas.DataFrame.from_records(
-        list(iter_orbae_wri_comparisons())
-        + list(iter_sluc_jdluc_comparisons(table=table))
+        list(iter_sluc_jdluc_comparisons(table=table))
         + list(iter_leg_emissions_comparisons(table=table))
         + list(iter_leg_province_comparisons(table=table))
         + list(iter_trace_wri_comparisons(table=table))
@@ -1366,8 +1179,8 @@ def get_comparisons(
     frame["baseline_source_version"] = [
         control.baseline_source_version if control else None for control in controls
     ]
-    # Every anchor the row divides, not just WRI: an ORBAE_OVER_WRI ratio moves when either side is
-    # revised, and recording one of the two would let an Orbae re-export pass as a pipeline change.
+    # The anchor the row divides, so a control frozen against another version of it reports a stale
+    # baseline rather than movement
     frame["source_version"] = [
         schema.get_source_version_key(versions=get_anchor_versions(measure=measure))
         for measure in frame["measure"]
@@ -1481,11 +1294,6 @@ def get_deforestation_share(
 # offset: in the v202612 table the statistical and proxy legs sit 2.1-2.3x from Orbae at the median
 # per country and crop, whether Orbae's rows meet our 2024 or our 2020, against 1.08-1.13x for one
 # year of WRI's own movement. The difference is method rather than vintage.
-# Orbae against WRI reads WRI's 2020, three or four years from most Orbae rows. Across 2020 to 2023
-# WRI's own factors move 1.25x at the median and 2.30x at the upper decile nationally, and 1.36x and
-# 2.91x provincially, while their provincial rank holds at +0.961 at the median over 3,186 (country,
-# crop) pairs, 95% of them above +0.7 and 14 below +0.3, and between +0.936 and +0.995 for every pair
-# with an Orbae control. So a rank comparison survives the offset and a ratio does not.
 # The export mixes schema versions, and the methods `jdLUC` and `jdLUC beta`, in one file, so a
 # cross-country comparison drawn from it spans anchor versions; that is recorded rather than fixed.
 # Provincial ids are opaque Orbae strings (`AUS-20230119-1`), so its provinces reach a World Bank
@@ -1640,7 +1448,7 @@ def pin_orbae_export(path_to_zip: pathlib.Path = ORBAE_EXPORT) -> None:
 
     Orbae is `SUPPLIED` rather than `PULLED` -- a file placed on the operator's machine, with no URL to
     re-retrieve it from -- so the digest is the only thing tying a baseline to the data it was set
-    against. Swap the export and the Orbae/WRI baselines silently describe a different release.
+    against. Swap the export and the Orbae baselines silently describe a different release.
     """
     # No `origin`: a supplied file was never retrieved from anywhere, and its absence says so.
     pull.record_digest(key=path_to_zip.name, path=path_to_zip, source="orbae")
@@ -1710,11 +1518,8 @@ def get_orbae_findings(
                 f"Each Orbae row meets the nearest of our assessment years: {offsets:s}. Level "
                 "does not compare even with no offset: our legs sit 2.1-2.3x from Orbae at the "
                 "median per country and crop, whether Orbae's rows meet our 2024 or our 2020, so the difference is method "
-                "rather than year, and every Orbae measure is PATTERN_ONLY. Orbae against WRI reads "
-                f"WRI's {REFERENCE_YEAR:d}, three or four years from most Orbae rows; over the three "
-                "years to 2023 WRI's own provincial factors move 1.36x at the median while their "
-                "rank holds at "
-                "+0.961. Every control against Orbae therefore holds a rank expectation, with a "
+                "rather than year, and every Orbae measure is PATTERN_ONLY. "
+                "Every control against Orbae therefore holds a rank expectation, with a "
                 "tolerance in correlation units"
             ),
             severity=schema.Severity.BLOCKING,

@@ -40,12 +40,12 @@ def test_a_missing_value_renders_as_a_dash() -> None:
     ("slug", "fires"),
     (
         pytest.param(
-            "control-xaf-236-orbae_over_wri",
+            "control-xaf-236-sluc_over_orbae",
             False,
             id="0.057-in-correlation-units-is-inside-the-0.10-band",
         ),
         pytest.param(
-            "control-xag-236-orbae_over_wri",
+            "control-xag-236-sluc_over_orbae",
             True,
             id="0.243-is-outside-it-under-either-arithmetic",
         ),
@@ -92,8 +92,8 @@ def test_a_control_whose_anchors_moved_is_advisory_not_a_defect() -> None:
             comparisons=fixture.get_comparisons()
         )
     }
-    assert "control-xah-236-orbae_over_wri" not in findings
-    stale = findings["stale-baseline-xah-236-orbae_over_wri"]
+    assert "control-xah-236-sluc_over_orbae" not in findings
+    stale = findings["stale-baseline-xah-236-sluc_over_orbae"]
     assert stale.severity == schema.Severity.ADVISORY
     assert fixture.SUPERSEDED_SOURCE_VERSION in stale.message
 

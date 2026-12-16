@@ -112,9 +112,6 @@ def get_document(
                     stability=stability, tolerance=targets.DEFAULT_TOLERANCE
                 )
                 + prepare.get_deforestation_share_findings(deforestation=deforestation)
-                + prepare.get_anchor_disagreement_findings(
-                    agreement=prepare.get_anchor_shape_agreement()
-                )
                 + prepare.get_orbae_findings(
                     assessment_years=set(
                         every_year_table.index.get_level_values("assessment_year")
