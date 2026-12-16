@@ -164,18 +164,14 @@ ORBAE_COMMODITY_TO_COMMODITY_ID = {
 COMPARED_COMMODITY_IDS = WRI_COMMODITY_IDS | frozenset(
     ORBAE_COMMODITY_TO_COMMODITY_ID.values()
 )
-# The conversion matrix names cropland and pasture as destinations and nothing else, so forest
-# cleared for a woody perennial resolves to no destination: the clearance is identified and dated,
-# neither destination layer recognises a young plantation, and the carbon is reported in
-# `dropped-emissions` rather than charged. MapSPAM keeps the production in the denominator either
-# way, so the pipeline attributes close to zero to exactly these crops. They stay eligible on
-# purpose: a pair we would rank highly and cannot compute is the finding, not a filtering mistake.
+# Woody perennials with no destination layer of their own; oil palm has Descals, and cocoa and coffee
+# have FDaP, so none of the three is here. Forest cleared for one is identified and dated, but
+# GACED30 recovers little of a young plantation and Global Pasture Watch none of it, so the carbon is
+# reported in `dropped-emissions` rather than charged, while MapSPAM keeps the production in the
+# denominator: the pipeline attributes close to zero to these crops. They stay eligible on purpose: a
+# pair we would rank highly and cannot compute is the finding, not a filtering mistake.
 PERENNIAL_COMMODITY_IDS = frozenset(
-    {
-        STATISTICAL_CROP_TO_COMMODITY_ID[statistical.Crop.ARABICA_COFFEE],
-        STATISTICAL_CROP_TO_COMMODITY_ID[statistical.Crop.COCONUT],
-        STATISTICAL_CROP_TO_COMMODITY_ID[statistical.Crop.OILPALM],
-    }
+    {STATISTICAL_CROP_TO_COMMODITY_ID[statistical.Crop.COCONUT]}
 )
 # Three herbaceous perennials are deliberately absent, and they are the test of whether this list
 # tracks the canopy rather than the word "perennial". Sugarcane is ratooned; banana and plantain are
@@ -556,9 +552,9 @@ def get_perennial_findings(eligible: pandas.DataFrame) -> list[schema.Finding]:
                 f"{at_stake / schema.TONNES_PER_MEGATONNE:,.0f} Mt of WRI-attributed deforestation "
                 f"between them and led by {largest['iso_3166']!s} {largest['commodity_name']!s} at "
                 f"{float(largest['deforestation_tonnes']) / schema.TONNES_PER_MEGATONNE:,.0f} Mt. "
-                "No destination layer resolves a young plantation, so their clearance is "
-                "reported as dropped rather than charged while MapSPAM keeps their "
-                "production in the denominator"
+                "None has a destination layer of its own, as oil palm, cocoa and coffee do, so "
+                "their clearance is reported as dropped rather than charged while MapSPAM keeps "
+                "their production in the denominator"
             ),
             severity=schema.Severity.BLOCKING,
             slug=PERENNIAL_RESEARCH_SLUG,

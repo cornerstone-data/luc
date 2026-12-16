@@ -467,7 +467,7 @@ def render_eligible(
                 rows=rows,
             ),
             render_findings(findings=findings),
-            "_`P` a woody perennial, which no destination layer resolves; "
+            "_`P` a woody perennial with no destination layer of its own; "
             "`D` a crop "
             "MapSPAM decomposes rather than observes. This is a shortlist to choose from, not a "
             "selected set \u2014 see `data/targets.json` for what was chosen and why._",
