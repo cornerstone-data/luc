@@ -124,9 +124,9 @@ class Quantity(enum.StrEnum):
 class Statistic(enum.StrEnum):
     """What a control's expected number actually is.
 
-    RANK_CORRELATION exists because Orbae's export is permanently three years off ours: level cannot
-    cross that offset while rank very nearly can, so those controls hold an ordering rather than a
-    magnitude. Declared per control so a correlation is never read, averaged or tolerance-checked as
+    RANK_CORRELATION exists because level does not compare against Orbae: our legs sit about 2x from
+    it at the median per country and crop, whichever of our years its rows meet, while rank holds, so
+    those controls hold an ordering rather than a magnitude. Declared per control so a correlation is never read, averaged or tolerance-checked as
     though it were a ratio.
     """
 

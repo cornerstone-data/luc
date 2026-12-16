@@ -25,7 +25,7 @@ import logging
 import pathlib
 import typing
 
-from validation import prepare, pull, report, targets
+from validation import prepare, pull, report, schema, targets
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,11 @@ def get_document(
     reads is expensive -- the largest is the `trace` table -- so a compute-only-what-you-need branch per
     section bought a little speed at the cost of four conditionals around the code that does the work.
     """
-    table = prepare.read_trace_table(path=table_path)
+    every_year_table = prepare.read_trace_table(path=table_path)
+    table = every_year_table[
+        every_year_table.index.get_level_values("assessment_year")
+        == schema.ASSESSMENT_YEAR
+    ]
     commodity_id_to_name = prepare.get_commodity_id_to_name()
     emissions = prepare.read_wri_national_emissions()
     stability = prepare.get_anchor_stability(emissions=emissions)
@@ -84,6 +88,7 @@ def get_document(
     comparisons = prepare.get_comparisons(
         commodity_id_to_name=commodity_id_to_name,
         deforestation=deforestation,
+        every_year_table=every_year_table,
         table=table,
     )
 
@@ -110,7 +115,12 @@ def get_document(
                 + prepare.get_anchor_disagreement_findings(
                     agreement=prepare.get_anchor_shape_agreement()
                 )
-                + prepare.get_orbae_findings(frame=prepare.read_orbae())
+                + prepare.get_orbae_findings(
+                    assessment_years=set(
+                        every_year_table.index.get_level_values("assessment_year")
+                    ),
+                    frame=prepare.read_orbae(),
+                )
             ),
             scope_ratios=prepare.get_scope_difference()["scope_ratio"],
             stability=stability,
@@ -203,7 +213,7 @@ def main() -> int:
             remotes = tuple(pull.iter_remotes())
             counts = pull.workflow(overwrite=tuple(args.overwrite), remotes=remotes)
             # Orbae is supplied rather than retrieved, so `pull` cannot fetch it -- but the lock
-            # should still record every anchor's bytes, and five baselines rest on these.
+            # should still record every anchor's bytes, and every Orbae control's baseline rests on these.
             if prepare.ORBAE_EXPORT.exists():
                 prepare.pin_orbae_export()
             print(

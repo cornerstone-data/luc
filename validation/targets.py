@@ -58,7 +58,7 @@ class Measure(enum.Enum):
     SLUC_OVER_ORBAE = (schema.Source.SLUC, schema.Source.ORBAE, schema.Quantity.FACTOR)
     ORBAE_OVER_WRI = (schema.Source.ORBAE, schema.Source.WRI, schema.Quantity.FACTOR)
     SLUC_OVER_JDLUC = (schema.Source.SLUC, schema.Source.JDLUC, schema.Quantity.FACTOR)
-    # Orbae's every row is Method=jdLUC, and the USA is the one jurisdiction where we run a jdLUC leg
+    # Orbae's every row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg
     # too. Our leg is the numerator, matching every measure but ORBAE_OVER_WRI, which is
     # anchor-against-anchor and has no term of ours.
     JDLUC_OVER_ORBAE = (

@@ -5,8 +5,9 @@
     "Controls live here too, one `controls` list per pair, so the pair identity has a single source.",
     "`inherited` is a prior figure used once as a sanity check when `baseline` is first set;",
     "a control fires against `baseline` alone, and a null baseline means not yet frozen.",
-    "Orbae measures are rank controls, not level ones: its export is assessment year 2023 with no 2020",
-    "export coming, so `statistic` is RANK_CORRELATION and their tolerance is in correlation units.",
+    "Orbae measures are rank controls, not level ones: our legs sit about 2x from Orbae per country",
+    "and crop whichever of our years its rows meet, so `statistic` is RANK_CORRELATION and their",
+    "tolerance is in correlation units.",
     "ORBAE_OVER_WRI holds no term of ours, so movement in it means an anchor was revised rather than",
     "the pipeline moving, and it is the one measure freezable from the anchors alone. Its cross-country",
     "rank agreement is weakest for soy (+0.135) and oil palm (+0.018), which the per-country baselines",
@@ -23,7 +24,9 @@
     "grassland and peat. Twelve were re-baselined on the v202612 table (2020), where #46 and #48",
     "moved them: sLUC/jdLUC for USA wheat and sugar cane; proxy/sLUC for BRA and PRY soy and COD",
     "maize; sLUC/WRI for BRA and PRY soy; sLUC/Orbae for ARG maize, BRA and PRY soy, and USA maize and",
-    "cotton. Six of",
+    "cotton. The twenty-four Orbae controls were re-baselined against the 20261204 export on the",
+    "v202612 table, its 2023 and 2024 rows meeting our 2024: the seventeen on our legs moved by -0.11",
+    "to +0.12, and the seven Orbae/WRI ones did not move. Six of",
     "the seven sLUC/WRI controls carrying an inherited figure reproduce it within its quoted",
     "precision, CAF MAIZE sitting 11% under. The three sLUC/jdLUC controls carrying one do not:",
     "peatland occupation is weighted by each crop's hectares rather than by its share of the",
@@ -87,21 +90,21 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.571,
+          "baseline": 0.461,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
-          "note": "Third-closest sLUC/Orbae rank in the set, after ARG and USA soy.",
+          "note": "Fifth of the seven sLUC/Orbae ranks in the set, behind both Argentine pairs and US soy and maize.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
         {
           "baseline": 0.868,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
+            "ORBAE": "b3be791fb2ab",
             "WRI": "559fe23eb752"
           },
           "emission_pool": "FOREST",
@@ -123,9 +126,9 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.968,
+          "baseline": 0.946,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -192,21 +195,21 @@
           "tolerance": 0.1
         },
         {
-          "baseline": -0.05,
+          "baseline": 0.074,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
-          "note": "The weakest sLUC/Orbae rank in the set.",
+          "note": "The second-weakest sLUC/Orbae rank in the set, above only US cotton.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
         {
           "baseline": 0.441,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
+            "ORBAE": "b3be791fb2ab",
             "WRI": "559fe23eb752"
           },
           "emission_pool": "FOREST",
@@ -228,9 +231,9 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.957,
+          "baseline": 0.964,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -402,21 +405,21 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.629,
+          "baseline": 0.685,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_OVER_ORBAE",
-          "note": "The only method-family-matched comparison in the design: every Orbae row is Method=jdLUC, and the USA is the one jurisdiction where we run a jdLUC leg.",
+          "note": "The only method-family-matched comparison in the design: every Orbae row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.538,
+          "baseline": 0.517,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -428,7 +431,7 @@
         {
           "baseline": 0.738,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
+            "ORBAE": "b3be791fb2ab",
             "WRI": "559fe23eb752"
           },
           "emission_pool": "FOREST",
@@ -439,9 +442,9 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.919,
+          "baseline": 0.92,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -476,21 +479,21 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.655,
+          "baseline": 0.715,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_OVER_ORBAE",
-          "note": "The only method-family-matched comparison in the design: every Orbae row is Method=jdLUC, and the USA is the one jurisdiction where we run a jdLUC leg.",
+          "note": "The only method-family-matched comparison in the design: every Orbae row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.613,
+          "baseline": 0.569,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -502,7 +505,7 @@
         {
           "baseline": 0.443,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
+            "ORBAE": "b3be791fb2ab",
             "WRI": "559fe23eb752"
           },
           "emission_pool": "FOREST",
@@ -513,9 +516,9 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.939,
+          "baseline": 0.928,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -575,33 +578,33 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.924,
+          "baseline": 0.904,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_OVER_ORBAE",
-          "note": "The only method-family-matched comparison in the design: every Orbae row is Method=jdLUC, and the USA is the one jurisdiction where we run a jdLUC leg. +0.924 over the 17 provinces Orbae covers, the highest any US pair reaches -- ahead of soybean at +0.655 and maize at +0.629 -- which is what makes the sLUC row beside it worth reading. Rank rather than ratio: Orbae's export is assessment year 2023 with no 2020 export coming, and level cannot cross that offset (WRI's own spans 1.42x at the median) where provincial rank very nearly can (+0.961).",
+          "note": "The only method-family-matched comparison in the design: every Orbae row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg. +0.904 over the 17 provinces Orbae covers, the highest any US pair reaches -- ahead of soybean at +0.715 and maize at +0.685 -- which is what makes the sLUC row beside it worth reading. Rank rather than ratio: level does not compare against Orbae even with no offset in years, our legs sitting 2.1-2.6x from it at the median per country and crop.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
         {
-          "baseline": -0.007,
+          "baseline": -0.059,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
-          "note": "sLUC against the same anchor the jdLUC pair uses, so the two together separate method family from leg. -0.007 where jdLUC reaches +0.924 over the same provinces against the same anchor: a third party built the jdLUC way ranks cotton the way our jdLUC leg does and not the way our statistical leg does, which is what makes the head-to-head above a finding about that leg rather than about the comparison. Rank rather than ratio, for the reason the jdLUC row gives.",
+          "note": "sLUC against the same anchor the jdLUC pair uses, so the two together separate method family from leg. -0.059 where jdLUC reaches +0.904 over the same provinces against the same anchor: a third party built the jdLUC way ranks cotton the way our jdLUC leg does and not the way our statistical leg does, which is what makes the head-to-head above a finding about that leg rather than about the comparison. Rank rather than ratio, for the reason the jdLUC row gives.",
           "statistic": "RANK_CORRELATION",
           "tolerance": 0.1
         },
         {
           "baseline": 0.718,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
+            "ORBAE": "b3be791fb2ab",
             "WRI": "559fe23eb752"
           },
           "emission_pool": "FOREST",
@@ -612,9 +615,9 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.904,
+          "baseline": 0.912,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -716,7 +719,7 @@
         {
           "baseline": 0.875,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -728,7 +731,7 @@
         {
           "baseline": 0.886,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
+            "ORBAE": "b3be791fb2ab",
             "WRI": "559fe23eb752"
           },
           "emission_pool": "FOREST",
@@ -750,9 +753,9 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.929,
+          "baseline": 0.921,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -789,9 +792,9 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.536,
+          "baseline": 0.611,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
@@ -803,7 +806,7 @@
         {
           "baseline": 0.8,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
+            "ORBAE": "b3be791fb2ab",
             "WRI": "559fe23eb752"
           },
           "emission_pool": "FOREST",
@@ -825,9 +828,9 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.946,
+          "baseline": 0.932,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,

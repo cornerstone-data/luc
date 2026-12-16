@@ -8,6 +8,7 @@ import pathlib
 import zipfile
 
 import pandas
+import pytest
 
 from validation import prepare, schema
 
@@ -64,6 +65,21 @@ def test_a_target_that_arms_nothing_says_so() -> None:
     )
     assert "carries a control" in armed.message
     assert "arms nothing" in unarmed.message
+
+
+@pytest.mark.parametrize(
+    ("year", "years", "expected"),
+    [
+        pytest.param(2023, {2020, 2022, 2024}, 2024, id="a-tie-goes-to-the-later-year"),
+        pytest.param(2024, {2020, 2024}, 2024, id="a-year-we-hold-meets-itself"),
+        pytest.param(2020, {2020, 2024}, 2020, id="a-2020-row-stays-on-2020"),
+        pytest.param(2023, {2020}, 2020, id="a-2020-only-table-falls-back-to-2020"),
+    ],
+)
+def test_an_orbae_row_meets_the_nearest_of_our_years(
+    year: int, years: set[int], expected: int
+) -> None:
+    assert prepare.get_nearest_year(year=year, years=years) == expected
 
 
 def test_leg_totals_keep_dropped_out_of_the_total_and_the_direct_leg_out_of_the_world() -> (
