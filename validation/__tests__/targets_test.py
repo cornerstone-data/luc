@@ -204,39 +204,46 @@ def test_a_baseline_travels_with_the_anchors_it_was_frozen_against(
             id="checked-on-both-numbers",
         ),
         pytest.param(
-            schema.Statistic.RANK_CORRELATION,
+            schema.Statistic.SKILL_SCORE,
             "baseline",
             -0.40,
             None,
-            id="an-ordering-may-disagree-so-a-negative-rho-is-fine",
+            id="an-ordering-worse-than-area-alone-scores-below-zero",
         ),
         pytest.param(
-            schema.Statistic.RANK_CORRELATION,
+            schema.Statistic.SKILL_SCORE,
+            "baseline",
+            -1.40,
+            None,
+            id="and-has-no-floor",
+        ),
+        pytest.param(
+            schema.Statistic.SKILL_SCORE,
             "baseline",
             1.00,
             None,
-            id="perfect-agreement-is-the-inclusive-bound",
+            id="a-perfect-ranking-is-the-inclusive-bound",
         ),
         pytest.param(
-            schema.Statistic.RANK_CORRELATION,
+            schema.Statistic.SKILL_SCORE,
             "baseline",
             1.40,
             "baseline",
-            id="past-it-is-not-a-correlation",
+            id="past-it-is-not-a-skill-score",
         ),
         pytest.param(
-            schema.Statistic.RANK_CORRELATION,
+            schema.Statistic.SKILL_SCORE,
             "inherited",
-            -1.40,
+            1.40,
             "inherited",
-            id="in-either-direction-and-on-both-numbers",
+            id="on-both-numbers",
         ),
     ),
 )
 def test_a_number_is_read_in_the_units_its_statistic_implies(
     statistic: schema.Statistic, field: str, value: float, refusal: str | None
 ) -> None:
-    """The same -0.40 is malformed as a ratio and ordinary as a correlation, which is the point."""
+    """The same -0.40 is malformed as a ratio and ordinary as a skill score, which is the point."""
     with get_context(refusal=refusal):
         targets.check_document(
             document=get_document(statistic=statistic.name, **{field: value})
@@ -346,9 +353,9 @@ def test_only_a_measure_with_both_terms_ours_is_unanchored() -> None:
 def test_every_statistic_has_a_default_band(statistic: schema.Statistic) -> None:
     """A new `Statistic` member has to choose a band rather than inheriting the ratio one.
 
-    Only that a band exists and is usable: DEFAULT_TOLERANCE and DEFAULT_RANK_TOLERANCE are both
+    Only that a band exists and is usable: DEFAULT_TOLERANCE and DEFAULT_SKILL_TOLERANCE are both
     0.10 today, so nothing asserted here can tell the two branches apart. What separates them is the
-    units, and `report_test`'s rank-versus-ratio pair is where that is pinned.
+    units, and `report_test`'s skill-versus-ratio pair is where that is pinned.
     """
     assert 0.0 < targets.get_default_tolerance(statistic=statistic) <= 1.0
 

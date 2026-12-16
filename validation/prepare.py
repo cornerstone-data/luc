@@ -14,6 +14,7 @@ import enum
 import io
 import json
 import logging
+import math
 import pathlib
 import string
 import zipfile
@@ -35,9 +36,9 @@ logger = logging.getLogger(__name__)
 # convention: a reporting year names where the LSRS 20-year window sits, so 2020 covers loss years
 # 2001-2020, which is the span our own lookback covers. See WRI_REPORTING_YEARS.
 REFERENCE_YEAR = 2020
-# Below this our ordering of countries and CALUE's are not describing the same one, which is what
-# `get_calue_findings` reports.
-MINIMUM_CROSS_COUNTRY_RANK_AGREEMENT = 0.5
+# Below this our ordering of countries against CALUE's is no better than our hectares alone would
+# give, which is what `get_calue_findings` reports.
+MINIMUM_CALUE_SKILL_SCORE = 0.0
 # Below this a rank correlation says more about which provinces happen to be shared than about the two
 # sources. BOL soybean has three and is deliberately left uncompared.
 MINIMUM_PROVINCES = 5
@@ -747,11 +748,46 @@ def iter_sluc_jdluc_comparisons(
         }
 
 
-def get_emissions_by_methodology(
-    admin_level: str, table: pandas.DataFrame
+def get_rank_correlation(left: pandas.Series, right: pandas.Series) -> float:
+    """Spearman's rank correlation, with values equal to nine significant figures ranked as ties.
+
+    A ratio that should be constant differs by float noise -- hectares over production is the
+    national yield in every province of the statistical and proxy legs -- and ranking the noise
+    would invent an ordering. A side with no ordering left correlates at 0.
+    """
+    left, right = (
+        side.map(lambda value: float(f"{value:.9g}")) for side in (left, right)
+    )
+    if left.nunique() <= 1 or right.nunique() <= 1:
+        return 0.0
+    return float(left.rank().corr(right.rank()))
+
+
+def get_skill_score(
+    rank_correlation: float, reference_rank_correlation: float
+) -> float:
+    """How far a rank correlation beats its reference: 1 is a perfect ranking, 0 no better than the
+    reference, below 0 worse than it.
+
+    The reference is the same comparison with our emissions replaced by our hectares, as though
+    every hectare emitted alike. Ranking emissions in tonnes mostly ranks size, and on v202612 our
+    crop hectares alone rank countries against CALUE as well as our emissions do (+0.82), so the
+    score keeps only the part of the agreement that size does not explain. A shared denominator, such
+    as the production a factor divides by, is in the reference too. NaN where the reference already
+    ranks perfectly, leaving no room to beat it; a control on one goes unevaluated.
+    """
+    if reference_rank_correlation >= 1.0:
+        return math.nan
+    return (rank_correlation - reference_rank_correlation) / (
+        1.0 - reference_rank_correlation
+    )
+
+
+def get_by_methodology(
+    admin_level: str, column: str, table: pandas.DataFrame
 ) -> pandas.DataFrame:
-    """Each crop row's emissions in tonnes, one column per leg. A leg the table does not hold gets
-    a column of NaN, so a pair including it compares nothing rather than failing.
+    """Each crop row's `column`, one column per leg. A leg the table does not hold gets a column of
+    NaN, so a pair including it compares nothing rather than failing.
     """
     rows = get_compared_rows(
         frame=table[
@@ -762,7 +798,7 @@ def get_emissions_by_methodology(
         aggfunc="sum",
         columns="methodology",
         index=["admin_id", "commodity_id"],
-        values="emissions_mt",
+        values=column,
     ).reindex(
         columns=[
             schema.JURISDICTIONAL_DIRECT,
@@ -780,7 +816,9 @@ def iter_leg_emissions_comparisons(
     Tonnes leave production out, so a disagreement here is in how a leg splits a country's
     emissions among its crops. A crop the denominator leg gives nothing is left out.
     """
-    national = get_emissions_by_methodology(admin_level=schema.NATIONAL, table=table)
+    national = get_by_methodology(
+        admin_level=schema.NATIONAL, column="emissions_mt", table=table
+    )
     for numerator, denominator, measure in (
         (
             schema.STATISTICAL,
@@ -820,23 +858,31 @@ def iter_leg_emissions_comparisons(
 def iter_leg_province_comparisons(
     table: pandas.DataFrame,
 ) -> collections.abc.Iterator[dict[str, object]]:
-    """The direct leg against each of the other two, ranking the US states by emissions per crop.
+    """The direct leg against each of the other two, ranking the US states by emissions per crop, as
+    a skill score.
 
     The direct leg places crops by CDL pixels, so it is the reference for where within a country
-    the emissions sit. A state either leg gives nothing is left out.
+    the emissions sit. The other leg's reference ranking puts its own crop area where its emissions
+    were, so the score is how far it places emissions better than its area alone does. A state
+    either leg gives nothing is left out.
     """
-    provincial = get_emissions_by_methodology(
-        admin_level=schema.PROVINCIAL, table=table
+    provincial = get_by_methodology(
+        admin_level=schema.PROVINCIAL, column="emissions_mt", table=table
+    )
+    hectares = get_by_methodology(
+        admin_level=schema.PROVINCIAL, column="commodity_hectares", table=table
     )
     provincial["iso_3166"] = provincial.index.get_level_values("admin_id").str[:3]
-    for numerator, denominator, measure in (
+    for numerator, denominator, global_leg, measure in (
         (
             schema.STATISTICAL,
             schema.JURISDICTIONAL_DIRECT,
+            schema.STATISTICAL,
             targets.Measure.SLUC_OVER_JDLUC_EMISSIONS,
         ),
         (
             schema.JURISDICTIONAL_DIRECT,
+            schema.JURISDICTIONAL_DIRECT_PROXY,
             schema.JURISDICTIONAL_DIRECT_PROXY,
             targets.Measure.JDLUC_OVER_JDLUC_PROXY_EMISSIONS,
         ),
@@ -856,13 +902,26 @@ def iter_leg_province_comparisons(
             if len(group) >= MINIMUM_PROVINCES
         ]
         for iso_3166, commodity_id, group in groups:
+            reference = group.copy()
+            reference[global_leg] = hectares.loc[group.index, global_leg]
+            rank_correlation = get_rank_correlation(
+                left=group[numerator], right=group[denominator]
+            )
+            reference_rank_correlation = get_rank_correlation(
+                left=reference[numerator], right=reference[denominator]
+            )
             yield {
                 "iso_3166": str(iso_3166),
                 "commodity_id": commodity_id,
                 "emission_pool": schema.EmissionPool.TOTAL,
                 "measure": measure,
-                "statistic": schema.Statistic.RANK_CORRELATION,
-                "ratio": float(group[numerator].rank().corr(group[denominator].rank())),
+                "statistic": schema.Statistic.SKILL_SCORE,
+                "ratio": get_skill_score(
+                    rank_correlation=rank_correlation,
+                    reference_rank_correlation=reference_rank_correlation,
+                ),
+                "rank_correlation": rank_correlation,
+                "reference_rank_correlation": reference_rank_correlation,
                 "provinces": len(group),
                 "comparability": schema.Comparability.PATTERN_ONLY,
                 "aggregation": schema.Aggregation.AS_PUBLISHED,
@@ -984,15 +1043,16 @@ def get_nearest_year(year: int, years: collections.abc.Set[int]) -> int:
 def iter_orbae_trace_comparisons(
     table: pandas.DataFrame,
 ) -> collections.abc.Iterator[dict[str, object]]:
-    """Each of our legs against Orbae, province by province, as a rank correlation of the factor
-    and, over the same provinces, of the emissions. The two disagree: in v202611 the proxy leg ranks
-    Brazilian soy's emissions closer to Orbae than the statistical leg, and its factor less close.
+    """Each of our legs against Orbae, province by province, as a skill score of the factor and, over
+    the same provinces, of the emissions. The two disagree: in v202611 the proxy leg ranks Brazilian
+    soy's emissions closer to Orbae than the statistical leg, and its factor less close.
 
     `table` holds every assessment year, and each Orbae row meets the nearest of ours
     (`get_nearest_year`): its 2023 and 2024 rows our 2024 where the table has it, its 2020 coconut
-    rows our 2020. Rank rather than ratio, permanently: level does not compare even with no offset,
-    because our legs sit 2.1-2.3x from Orbae at the median per country and crop, whichever of
-    our years Orbae's rows meet.
+    rows our 2020. An ordering rather than a ratio, permanently: level does not compare even with no
+    offset, because our legs sit 2.1-2.3x from Orbae at the median per country and crop, whichever
+    of our years Orbae's rows meet. The reference ranking puts our hectares where our emissions
+    were, so for a factor it is our hectares over our production (`get_skill_score`).
 
     LUC_ONLY on both sides, which is what makes the two comparable at all: Orbae's published factor
     and emissions exclude peatland occupation, so ours have to as well. Orbae's own `ef_kg_per_kg`
@@ -1038,7 +1098,10 @@ def iter_orbae_trace_comparisons(
     )
     provincial = provincial[
         (provincial["production_kg"] > 0) & (provincial["luc_only_kg_per_kg"] > 0)
-    ]
+    ].copy()
+    provincial["hectares_per_kg"] = (
+        provincial["commodity_hectares"] / provincial["production_kg"]
+    )
 
     available = orbae.groupby(["iso_3166", "commodity_id"]).size().to_dict()
     for methodology, factor_measure, emissions_measure in (
@@ -1078,19 +1141,38 @@ def iter_orbae_trace_comparisons(
             if len(group) >= MINIMUM_PROVINCES
         ]
         for iso_3166, commodity_id, group in groups:
-            for measure, ours_column, orbae_column in (
-                (factor_measure, "luc_only_kg_per_kg", "ef_kg_per_kg"),
-                (emissions_measure, "luc_only_tonnes", "luc_emissions_tonnes"),
+            for measure, ours_column, reference_column, orbae_column in (
+                (
+                    factor_measure,
+                    "luc_only_kg_per_kg",
+                    "hectares_per_kg",
+                    "ef_kg_per_kg",
+                ),
+                (
+                    emissions_measure,
+                    "luc_only_tonnes",
+                    "commodity_hectares",
+                    "luc_emissions_tonnes",
+                ),
             ):
+                rank_correlation = get_rank_correlation(
+                    left=group[ours_column], right=group[orbae_column]
+                )
+                reference_rank_correlation = get_rank_correlation(
+                    left=group[reference_column], right=group[orbae_column]
+                )
                 yield {
                     "iso_3166": str(iso_3166),
                     "commodity_id": commodity_id,
                     "emission_pool": schema.EmissionPool.LUC_ONLY,
                     "measure": measure,
-                    "statistic": schema.Statistic.RANK_CORRELATION,
-                    "ratio": float(
-                        group[ours_column].rank().corr(group[orbae_column].rank())
+                    "statistic": schema.Statistic.SKILL_SCORE,
+                    "ratio": get_skill_score(
+                        rank_correlation=rank_correlation,
+                        reference_rank_correlation=reference_rank_correlation,
                     ),
+                    "rank_correlation": rank_correlation,
+                    "reference_rank_correlation": reference_rank_correlation,
                     "provinces": len(group),
                     "comparability": schema.Comparability.PATTERN_ONLY,
                     "aggregation": schema.Aggregation.AS_PUBLISHED,
@@ -1519,8 +1601,8 @@ def get_orbae_findings(
                 "does not compare even with no offset: our legs sit 2.1-2.3x from Orbae at the "
                 "median per country and crop, whether Orbae's rows meet our 2024 or our 2020, so the difference is method "
                 "rather than year, and every Orbae measure is PATTERN_ONLY. "
-                "Every control against Orbae therefore holds a rank expectation, with a "
-                "tolerance in correlation units"
+                "Every control against Orbae therefore holds a skill score, how far our ranking "
+                "beats our hectares alone, with a tolerance in skill units"
             ),
             severity=schema.Severity.BLOCKING,
             slug="orbae-vintage-offset",
@@ -2295,15 +2377,62 @@ def get_calue_comparable(table: pandas.DataFrame) -> pandas.DataFrame:
             ],
             "luc_only_tonnes": national["emissions_mt"]
             - national["peatland_occupation_emissions_mt"],
+            "commodity_hectares": national["commodity_hectares"],
         }
     )
 
 
+def get_harvested_hectares(year: int) -> pandas.DataFrame:
+    """FAOSTAT's harvested area of every crop, per country, for one year."""
+    crops = read_faostat_crops().reset_index()
+    crops = crops[(crops["admin_level"] == schema.NATIONAL) & (crops["year"] == year)]
+    harvested = crops.groupby("admin_id", as_index=False)[["area_hectares"]].sum()
+    return harvested.rename(
+        columns={"admin_id": "iso_3166", "area_hectares": "harvested_hectares"}
+    )
+
+
+def get_calue_agreement_row(
+    group: pandas.DataFrame,
+    methodology: str,
+    per_harvested_hectare: bool,
+    process: CalueProcess,
+) -> dict[str, object]:
+    """One leg and process against CALUE across countries: the rank correlation, its reference with
+    our hectares in place of our emissions, the skill score, and the two totals."""
+    divisor = group["harvested_hectares"] if per_harvested_hectare else 1.0
+    rank_correlation = get_rank_correlation(
+        left=group["luc_only_tonnes"] / divisor, right=group["tonnes"] / divisor
+    )
+    reference_rank_correlation = get_rank_correlation(
+        left=group["commodity_hectares"] / divisor, right=group["tonnes"] / divisor
+    )
+    return {
+        "methodology": methodology,
+        "process": process,
+        "per_harvested_hectare": per_harvested_hectare,
+        "countries": len(group),
+        "rank_correlation": rank_correlation,
+        "reference_rank_correlation": reference_rank_correlation,
+        "skill_score": get_skill_score(
+            rank_correlation=rank_correlation,
+            reference_rank_correlation=reference_rank_correlation,
+        ),
+        "ours_tonnes": float(group["luc_only_tonnes"].sum()),
+        "calue_tonnes": float(group["tonnes"].sum()),
+    }
+
+
 def get_calue_agreement(
-    calue: pandas.DataFrame, comparable: pandas.DataFrame
+    calue: pandas.DataFrame, comparable: pandas.DataFrame, harvested: pandas.DataFrame
 ) -> pandas.DataFrame:
-    """Per leg and process, whether the leg and CALUE agree on which countries emit the most, and the
-    two totals over the countries ranked.
+    """Per leg and process, how far the leg and CALUE agree on which countries emit the most, as a
+    skill score, and the two totals over the countries ranked.
+
+    Crop emissions per harvested hectare lead. Divided by each country's harvested area, which is
+    how CALUE splits a country's cropland clearing, the ordering is not mostly size, and on
+    v202612 2020 it is where the legs show skill (0.26 statistical, 0.38 proxy) against 0.04-0.08
+    for the plain orderings.
 
     Over the countries both hold where CALUE's flux is not zero: a country CALUE gives nothing, as it
     gives Taiwan, is a gap in CALUE rather than a disagreement. A flux below zero stays, and ranks
@@ -2314,7 +2443,7 @@ def get_calue_agreement(
     theirs = calue.groupby(["iso_3166", "process"], as_index=False)[["tonnes"]].sum()
     merged = (
         comparable.groupby(["methodology", "admin_id", "process"], as_index=False)[
-            ["luc_only_tonnes"]
+            ["luc_only_tonnes", "commodity_hectares"]
         ]
         .sum()
         .merge(
@@ -2322,19 +2451,29 @@ def get_calue_agreement(
             left_on=["admin_id", "process"],
             right_on=["iso_3166", "process"],
         )
+        .merge(harvested, how="left", on="iso_3166")
     )
+    crops = merged[
+        (merged["process"] == CalueProcess.LUC_CROPS)
+        & (merged["harvested_hectares"] > 0)
+    ]
     return pandas.DataFrame.from_records(
         [
-            {
-                "methodology": methodology,
-                "process": process,
-                "countries": len(group),
-                "rank_correlation": float(
-                    group["luc_only_tonnes"].rank().corr(group["tonnes"].rank())
-                ),
-                "ours_tonnes": float(group["luc_only_tonnes"].sum()),
-                "calue_tonnes": float(group["tonnes"].sum()),
-            }
+            get_calue_agreement_row(
+                group=group,
+                methodology=str(methodology),
+                per_harvested_hectare=True,
+                process=CalueProcess.LUC_CROPS,
+            )
+            for methodology, group in crops.groupby("methodology")
+        ]
+        + [
+            get_calue_agreement_row(
+                group=group,
+                methodology=str(methodology),
+                per_harvested_hectare=False,
+                process=CalueProcess(str(process)),
+            )
             for (methodology, process), group in merged.groupby(
                 ["methodology", "process"]
             )
@@ -2343,17 +2482,20 @@ def get_calue_agreement(
 
 
 def get_calue_findings(agreement: pandas.DataFrame) -> list[schema.Finding]:
-    """A leg and process where our ordering of countries and CALUE's do not describe the same one."""
+    """A leg and process where our ordering of countries against CALUE's is no better than our
+    hectares alone would give."""
     return [
         schema.Finding(
             affected_rows=int(row["countries"]),
             confidence=schema.Confidence.MEDIUM,
             message=(
-                f"The {str(row['methodology']).lower().replace('_', ' '):s} leg and CALUE barely "
-                "agree on which countries emit the most "
-                f"from {row['process']!s}: a rank correlation of "
-                f"{float(row['rank_correlation']):+.2f} over {int(row['countries']):d} countries, "
-                f"under {MINIMUM_CROSS_COUNTRY_RANK_AGREEMENT:+.2f}. CALUE is {CALUE_YEAR:d}'s "
+                f"The {str(row['methodology']).lower().replace('_', ' '):s} leg ranks countries' "
+                f"{row['process']!s} emissions"
+                + (" per harvested hectare" if row["per_harvested_hectare"] else "")
+                + " against CALUE no better than its hectares alone do: a skill score of "
+                f"{float(row['skill_score']):+.2f} over {int(row['countries']):d} countries "
+                f"(rank correlation {float(row['rank_correlation']):+.2f}, hectares alone "
+                f"{float(row['reference_rank_correlation']):+.2f}). CALUE is {CALUE_YEAR:d}'s "
                 "flux from every past conversion, so its level does not compare with ours and its "
                 "ordering of countries is what this measures"
             ),
@@ -2361,7 +2503,7 @@ def get_calue_findings(agreement: pandas.DataFrame) -> list[schema.Finding]:
             slug="calue-ranks-countries-differently",
         )
         for row in agreement[
-            agreement["rank_correlation"] < MINIMUM_CROSS_COUNTRY_RANK_AGREEMENT
+            agreement["skill_score"] < MINIMUM_CALUE_SKILL_SCORE
         ].to_dict("records")
     ]
 

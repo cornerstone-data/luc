@@ -96,7 +96,9 @@ def get_document(
     calue = prepare.read_calue()
     calue_comparable = prepare.get_calue_comparable(table=table)
     calue_agreement = prepare.get_calue_agreement(
-        calue=calue, comparable=calue_comparable
+        calue=calue,
+        comparable=calue_comparable,
+        harvested=prepare.get_harvested_hectares(year=prepare.CALUE_YEAR),
     )
     eligible = prepare.get_eligible(commodity_id_to_name=commodity_id_to_name)
     rendered = {

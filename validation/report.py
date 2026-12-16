@@ -79,14 +79,19 @@ def get_control_findings(comparisons: pandas.DataFrame) -> list[schema.Finding]:
     check entirely, having no yardstick that could have moved.
 
     How far a control has moved depends on what its baseline is. A RATIO is compared relatively,
-    having no natural scale. A RANK_CORRELATION is compared absolutely, because rho lives on
-    [-1, 1]: dividing by the baseline would make the weakest-agreeing control the twitchiest -- at
-    +0.443 a relative 10% fires on a move of 0.044 where +0.886 tolerates 0.089 -- and a baseline
-    near zero would fire on noise. `schema.Statistic` exists to keep the two apart, and it is read
+    having no natural scale. A SKILL_SCORE is compared absolutely, being on a scale of its own where 1
+    is a perfect ranking: dividing by the baseline would make the weakest-scoring control the
+    twitchiest -- at +0.443 a relative 10% fires on a move of 0.044 where +0.886 tolerates 0.089 --
+    and a baseline near zero would fire on noise. A control with no skill score this run, its
+    reference already ranking perfectly, is left to `get_unevaluated_control_findings`. `schema.Statistic` exists to keep the two apart, and it is read
     strictly so that a row which cannot say which it is fails rather than defaulting to the ratio
     arithmetic.
     """
-    controls = comparisons[comparisons["is_control"] & comparisons["baseline"].notna()]
+    controls = comparisons[
+        comparisons["is_control"]
+        & comparisons["baseline"].notna()
+        & comparisons["ratio"].notna()
+    ]
     findings = []
     for row in controls.to_dict("records"):
         value, baseline = float(row["ratio"]), float(row["baseline"])
@@ -126,15 +131,16 @@ def get_control_findings(comparisons: pandas.DataFrame) -> list[schema.Finding]:
                 movement = abs(value - baseline) / abs(baseline)
                 moved = f"{movement:.1%} away with a tolerance of {tolerance:.0%}"
                 addendum = ""
-            case schema.Statistic.RANK_CORRELATION:
+            case schema.Statistic.SKILL_SCORE:
                 movement = abs(value - baseline)
                 moved = (
-                    f"{movement:.3f} away in correlation units with a tolerance of "
+                    f"{movement:.3f} away in skill units with a tolerance of "
                     f"{tolerance:.3f}"
                 )
                 addendum = (
-                    ". This one holds a rank correlation rather than a ratio, so the movement is "
-                    "in the ordering across jurisdictions, not in a magnitude"
+                    ". This one holds a skill score rather than a ratio, so the movement is in "
+                    "how far the ordering across jurisdictions beats our hectares alone, not in a "
+                    "magnitude"
                 )
             case _:
                 typing.assert_never(statistic)
@@ -163,7 +169,8 @@ def get_control_findings(comparisons: pandas.DataFrame) -> list[schema.Finding]:
 def get_unevaluated_control_findings(
     comparisons: pandas.DataFrame,
 ) -> list[schema.Finding]:
-    """Armed controls no comparison reached, so an unfired guard is not read as one that held.
+    """Armed controls no comparison reached or scored, so an unfired guard is not read as one that
+    held. A skill score is missing where its reference already ranks perfectly.
 
     `get_control_findings` reads the expectation attached to a row, so a control whose row was never
     built is not read at all. `prepare.get_uncompared_targets` does not cover it either: that is
@@ -177,7 +184,7 @@ def get_unevaluated_control_findings(
     """
     evaluated = {
         (row["iso_3166"], row["commodity_id"], row["measure"], row["statistic"])
-        for row in comparisons.to_dict("records")
+        for row in comparisons[comparisons["ratio"].notna()].to_dict("records")
     }
     unevaluated = [
         control
@@ -264,6 +271,8 @@ def render_comparisons(comparisons: pandas.DataFrame) -> str:
             format_number(
                 None if pandas.isna(row["baseline"]) else float(row["baseline"]), 3
             ),
+            format_number(precision=3, value=float(row["rank_correlation"])),
+            format_number(precision=3, value=float(row["reference_rank_correlation"])),
             str(row["comparability"]),
             str(row["aggregation"])
             + (
@@ -310,6 +319,8 @@ def render_comparisons(comparisons: pandas.DataFrame) -> str:
                     "statistic",
                     "value",
                     "baseline",
+                    "rank",
+                    "hectares alone",
                     "comparability",
                     "aggregation",
                     "deforestation share",
@@ -318,8 +329,11 @@ def render_comparisons(comparisons: pandas.DataFrame) -> str:
                 rows=rows,
             ),
             "_`pattern_only` rows have no production at the provincial grain, so they carry shape "
-            "and not level. A `rank_correlation` row's value is a correlation rather than a ratio, "
-            "and its baseline moves in correlation units. `rolled_up` rows use our provincial "
+            "and not level. A `skill_score` row's value is how far our rank correlation beats "
+            "the same ranking with our hectares in place of our emissions: 1 is a perfect "
+            "ranking, 0 no better than area alone, and its baseline moves in skill units. "
+            "`rank` and `hectares alone` are the two rank correlations it is made from. "
+            "`rolled_up` rows use our provincial "
             "weights over the coverage shown, so they are not the anchor's own national figure — "
             "the difference between the two is itself a measurement. `deforestation share` is how much of "
             "the crop's harvested area WRI treats as deforestation-linked; above 1.0 the anchor "
@@ -603,16 +617,23 @@ def render_calue(
         schema.STATISTICAL: "statistical",
         schema.JURISDICTIONAL_DIRECT_PROXY: "proxy",
     }
+    # Per harvested hectare first: there the ordering is not mostly size
     ranks = [
         [
             leg_names[row["methodology"]],
-            str(row["process"]),
+            str(row["process"])
+            + (" per harvested hectare" if row["per_harvested_hectare"] else ""),
             f"{int(row['countries']):d}",
+            format_number(precision=2, value=float(row["skill_score"])),
             format_number(precision=2, value=float(row["rank_correlation"])),
+            format_number(precision=2, value=float(row["reference_rank_correlation"])),
             format_megatonnes(tonnes=float(row["ours_tonnes"])),
             format_megatonnes(tonnes=float(row["calue_tonnes"])),
         ]
-        for row in agreement.sort_values(["process", "methodology"]).to_dict("records")
+        for row in agreement.sort_values(
+            ["per_harvested_hectare", "process", "methodology"],
+            ascending=[False, True, True],
+        ).to_dict("records")
     ]
     split = [
         [
@@ -637,7 +658,9 @@ def render_calue(
                     "Leg",
                     "CALUE process",
                     "countries",
-                    "rank correlation",
+                    "skill",
+                    "rank",
+                    "hectares alone",
                     "ours (Mt)",
                     "CALUE (Mt)",
                 ),

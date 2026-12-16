@@ -4,6 +4,7 @@ A target standing on an anchor row that contradicts itself is the one outcome th
 so it is asserted against invented shares rather than waiting for a source to regress.
 """
 
+import math
 import pathlib
 import zipfile
 
@@ -80,6 +81,46 @@ def test_an_orbae_row_meets_the_nearest_of_our_years(
     year: int, years: set[int], expected: int
 ) -> None:
     assert prepare.get_nearest_year(year=year, years=years) == expected
+
+
+@pytest.mark.parametrize(
+    ("ours", "reference", "expected"),
+    [
+        pytest.param(
+            [1, 2, 4, 3],
+            [2, 1, 4, 3],
+            0.5,
+            id="beating-the-reference-scores-above-zero",
+        ),
+        pytest.param([1, 2, 4, 3], [1, 2, 4, 3], 0.0, id="matching-it-scores-zero"),
+        # The national yield in every province, differing only by float noise
+        pytest.param(
+            [1, 2, 3, 4],
+            [0.5, 0.5 + 1e-15, 0.5, 0.5 - 1e-15],
+            1.0,
+            id="a-constant-reference-ranks-nothing",
+        ),
+    ],
+)
+def test_a_skill_score_is_what_the_ranking_adds_to_its_reference(
+    ours: list[float], reference: list[float], expected: float
+) -> None:
+    theirs = pandas.Series([1.0, 2.0, 3.0, 4.0])
+    skill = prepare.get_skill_score(
+        rank_correlation=prepare.get_rank_correlation(
+            left=pandas.Series(ours), right=theirs
+        ),
+        reference_rank_correlation=prepare.get_rank_correlation(
+            left=pandas.Series(reference), right=theirs
+        ),
+    )
+    assert skill == pytest.approx(expected)
+
+
+def test_a_reference_that_ranks_perfectly_leaves_no_score() -> None:
+    assert math.isnan(
+        prepare.get_skill_score(rank_correlation=1.0, reference_rank_correlation=1.0)
+    )
 
 
 def test_leg_totals_keep_dropped_out_of_the_total_and_the_direct_leg_out_of_the_world() -> (
@@ -177,7 +218,8 @@ def test_an_xlsx_value_lands_in_its_column_when_a_cell_before_it_is_empty(
 def test_calue_ranks_its_negative_countries_and_leaves_out_its_empty_ones() -> None:
     """A flux below zero is a statement CALUE makes and ranks last; a zero is a country it says
     nothing about, as it says nothing about Taiwan. Here the zero country would reverse the ordering
-    if it were ranked, and the negative one is what puts the agreement under the floor."""
+    if it were ranked, and the negative one is what puts the agreement under the floor. Every country
+    has the same hectares, so the reference ranks nothing and the skill score is the rank itself."""
     calue = pandas.DataFrame.from_records(
         [
             {
@@ -201,6 +243,7 @@ def test_calue_ranks_its_negative_countries_and_leaves_out_its_empty_ones() -> N
                 "commodity_id": 867,
                 "process": prepare.CalueProcess.LUC_PASTURE,
                 "luc_only_tonnes": tonnes,
+                "commodity_hectares": 1.0,
             }
             for admin_id, tonnes in (
                 ("XAA", 1.0),
@@ -210,9 +253,14 @@ def test_calue_ranks_its_negative_countries_and_leaves_out_its_empty_ones() -> N
             )
         ]
     )
-    agreement = prepare.get_calue_agreement(calue=calue, comparable=comparable)
+    agreement = prepare.get_calue_agreement(
+        calue=calue,
+        comparable=comparable,
+        harvested=pandas.DataFrame(columns=["iso_3166", "harvested_hectares"]),
+    )
     (row,) = agreement.to_dict("records")
     assert row["countries"] == 3
     assert row["rank_correlation"] == -1.0
+    assert row["skill_score"] == -1.0
     (finding,) = prepare.get_calue_findings(agreement=agreement)
     assert finding.affected_rows == 3

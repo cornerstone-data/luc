@@ -42,7 +42,7 @@ def test_a_missing_value_renders_as_a_dash() -> None:
         pytest.param(
             "control-xaf-236-sluc_over_orbae",
             False,
-            id="0.057-in-correlation-units-is-inside-the-0.10-band",
+            id="0.057-in-skill-units-is-inside-the-0.10-band",
         ),
         pytest.param(
             "control-xag-236-sluc_over_orbae",
@@ -66,10 +66,10 @@ def test_a_control_fires_by_the_arithmetic_its_statistic_implies(
 ) -> None:
     """A relative band makes the weakest-agreeing control the twitchiest, which is backwards.
 
-    XAF is the row where the two arithmetics disagree: +0.443 to +0.500 is 0.057 in correlation
-    units, inside the 0.10 band, but 12.9% of the baseline, so a relative test fires on it and an
-    absolute one must not. `schema.Statistic` promises a correlation is never "tolerance-checked as
-    though it were a ratio"; this is the row that holds that promise.
+    XAF is the row where the two arithmetics disagree: +0.443 to +0.500 is 0.057 in skill units,
+    inside the 0.10 band, but 12.9% of the baseline, so a relative test fires on it and an absolute
+    one must not. `schema.Statistic` promises a skill score is never "tolerance-checked as though it
+    were a ratio"; this is the row that holds that promise.
     """
     fired = {
         finding.slug
@@ -210,6 +210,7 @@ def test_an_armed_control_that_reached_no_row_is_not_silent() -> None:
                     "commodity_id": control.target.commodity_id,
                     "measure": control.measure,
                     "statistic": control.statistic,
+                    "ratio": 1.0,
                 }
                 for control in rest
             ]

@@ -4,8 +4,8 @@ Deliberately synthetic and deliberately round. The fixture proves plumbing, neve
 nothing here should be mistakable for a result: the countries are fictional ISO codes in the
 user-assigned `XA` range, and every ratio is a value no real comparison would land on exactly.
 
-It covers what the report has to survive: a control inside tolerance and one outside it, a rank
-control inside its absolute band whose movement would exceed a relative one and a rank control
+It covers what the report has to survive: a control inside tolerance and one outside it, a
+skill-score control inside its absolute band whose movement would exceed a relative one and one
 outside it either way, a grassland row that exists only as a remainder, a
 `PATTERN_ONLY` row that must not be read as a level, a `ROLLED_UP` row with partial coverage, a
 control frozen against anchors this run did not read,
@@ -124,8 +124,8 @@ def get_comparisons() -> pandas.DataFrame:
             "worst_tier": schema.SourceTier.PULLED,
             "confidence": schema.Confidence.MEDIUM,
         },
-        # A rank control inside its band, and the row that pins the arithmetic: +0.443 to +0.500 is
-        # 0.057 in correlation units, inside the 0.10 band, but 12.9% of the baseline -- so a
+        # A skill-score control inside its band, and the row that pins the arithmetic: +0.443 to
+        # +0.500 is 0.057 in skill units, inside the 0.10 band, but 12.9% of the baseline -- so a
         # relative test fires on it and an absolute one must not.
         {
             "iso_3166": "XAF",
@@ -134,13 +134,15 @@ def get_comparisons() -> pandas.DataFrame:
             "emission_pool": schema.EmissionPool.FOREST,
             "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.500,
-            "statistic": schema.Statistic.RANK_CORRELATION,
+            "rank_correlation": 0.600,
+            "reference_rank_correlation": 0.200,
+            "statistic": schema.Statistic.SKILL_SCORE,
             "comparability": schema.Comparability.PATTERN_ONLY,
             "aggregation": schema.Aggregation.AS_PUBLISHED,
             "coverage_fraction": 1.0,
             "is_control": True,
             "baseline": 0.443,
-            "tolerance": targets.DEFAULT_RANK_TOLERANCE,
+            "tolerance": targets.DEFAULT_SKILL_TOLERANCE,
             "worst_tier": schema.SourceTier.SUPPLIED,
             "confidence": schema.Confidence.MEDIUM,
         },
@@ -154,14 +156,16 @@ def get_comparisons() -> pandas.DataFrame:
             "emission_pool": schema.EmissionPool.FOREST,
             "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.900,
-            "statistic": schema.Statistic.RANK_CORRELATION,
+            "rank_correlation": 0.920,
+            "reference_rank_correlation": 0.200,
+            "statistic": schema.Statistic.SKILL_SCORE,
             "comparability": schema.Comparability.PATTERN_ONLY,
             "aggregation": schema.Aggregation.AS_PUBLISHED,
             "coverage_fraction": 1.0,
             "is_control": True,
             "baseline": 0.443,
             "baseline_source_version": SUPERSEDED_SOURCE_VERSION,
-            "tolerance": targets.DEFAULT_RANK_TOLERANCE,
+            "tolerance": targets.DEFAULT_SKILL_TOLERANCE,
             "worst_tier": schema.SourceTier.SUPPLIED,
             "confidence": schema.Confidence.MEDIUM,
         },
@@ -173,13 +177,15 @@ def get_comparisons() -> pandas.DataFrame:
             "emission_pool": schema.EmissionPool.FOREST,
             "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.200,
-            "statistic": schema.Statistic.RANK_CORRELATION,
+            "rank_correlation": 0.360,
+            "reference_rank_correlation": 0.200,
+            "statistic": schema.Statistic.SKILL_SCORE,
             "comparability": schema.Comparability.PATTERN_ONLY,
             "aggregation": schema.Aggregation.AS_PUBLISHED,
             "coverage_fraction": 1.0,
             "is_control": True,
             "baseline": 0.443,
-            "tolerance": targets.DEFAULT_RANK_TOLERANCE,
+            "tolerance": targets.DEFAULT_SKILL_TOLERANCE,
             "worst_tier": schema.SourceTier.SUPPLIED,
             "confidence": schema.Confidence.MEDIUM,
         },
