@@ -1910,13 +1910,16 @@ def get_leg_totals(table: pandas.DataFrame) -> pandas.DataFrame:
 # The Comprehensive Accounting of Land-Use Emissions (Hong et al. 2021, Nature 589, 554-561, CC BY
 # 4.0): land-use emissions by country, process, product group and gas, 1961-2017. Its land-use
 # change is the BLUE bookkeeping model's: each year's flux from every past conversion, with no window
-# and no discount, and gross of regrowth on abandoned land, which is a process of its own. Ours are
-# 20 years of conversions linearly discounted, so a level does not compare and an ordering of
+# and no discount. Regrowth on abandoned agricultural land is a process of its own, `Ag. Abandonment`
+# in the workbook, and is allocated to no product (Methods, "Land-use emissions" and "Distribution
+# of land-use change emissions to products"), so the two processes read here are gross of it. Ours
+# are 20 years of conversions linearly discounted, so a level does not compare and an ordering of
 # countries does. Within a country it splits cropland clearing among crops by FAOSTAT harvested
 # area, and pasture clearing among livestock by head counts over livestock density, so its split
 # among product groups is a national area share with nothing placing a clearing within the country.
 # The methods are read from the authors' code (github.com/ChaopengHong/Land-use_Emissions,
-# `LUE_Mainline.m`) and the paper's Extended Data Tables 1 and 2.
+# `LUE_Mainline.m`), the paper's Methods (open-access manuscript at
+# par.nsf.gov/servlets/purl/10300439) and its Extended Data Tables 1 and 2.
 
 CALUE_SHEET_NAME = "GHG_emis_tCO2-eq_GWP-100"
 # Its last year, three years before REFERENCE_YEAR

@@ -671,9 +671,16 @@ def render_calue(
                 rows=split,
             ),
             "_CALUE (Hong et al. 2021) is the BLUE bookkeeping model's 2017 flux from every past "
-            "conversion, with regrowth on abandoned land kept apart, where ours are 20 years of "
-            "conversions linearly discounted to 2020, so its cropland tonnes run several times ours "
-            "and only the ordering of countries compares. Its pasture flux is below zero in many "
+            "conversion, with regrowth on abandoned land kept apart and allocated to no product "
+            '(Methods, "Distribution of land-use change emissions to products"), where ours are 20 '
+            "years of conversions linearly discounted to 2020, so its cropland tonnes run several "
+            "times ours and only the ordering of countries compares. Its US cropland level is mostly "
+            "gross clearing in a land-use history that churns: US harvested crop area stays between "
+            "96 and 105 Mha from 1990 to 2017, while CALUE's US cropland flux runs from 90 to 527 Mt, "
+            "jumping from year to year after 2005, and its regrowth on abandoned US land grows to "
+            "-541 Mt in 2017. With no net cropland expansion, the churn still charges crops for "
+            "every hectare cleared, while the regrowth on the hectares abandoned is counted apart "
+            "and charged to no crop. Its pasture flux is below zero in many "
             "countries, which rank last. Ours leave out peatland occupation, the proxy leg's fodder crops "
             "and what no commodity is charged with. The second table is each product group's share "
             "of a country's crop emissions, for the largest countries by CALUE's cropland clearing. "
