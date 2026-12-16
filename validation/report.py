@@ -494,7 +494,14 @@ def format_megatonnes(tonnes: float) -> str:
     return f"{tonnes / schema.TONNES_PER_MEGATONNE:,.1f}"
 
 
+def format_share(share: float) -> str:
+    if pandas.isna(share):
+        return "—"
+    return f"{share:.0%}"
+
+
 def render_totals(
+    dropped_shares: pandas.DataFrame,
     iso_3166s: tuple[str, ...],
     leg_totals: pandas.DataFrame,
     outside: pandas.DataFrame,
@@ -559,6 +566,10 @@ def render_totals(
                 )
                 for leg in legs[:2]
             ],
+            *[
+                format_share(share=float(dropped_shares[leg][iso_3166]))
+                for leg in legs[:2]
+            ],
             format_megatonnes(
                 tonnes=float(faostat[(iso_3166, schema.EmissionPool.FOREST)])
             ),
@@ -568,7 +579,7 @@ def render_totals(
                 )
             ),
         ]
-        for iso_3166 in iso_3166s
+        for iso_3166 in (schema.WORLD, *iso_3166s)
     ]
     return "\n\n".join(
         [
@@ -586,6 +597,8 @@ def render_totals(
                     "dropped, proxy",
                     "occupation, statistical",
                     "occupation, proxy",
+                    "dropped share, statistical",
+                    "dropped share, proxy",
                     "FAOSTAT net forest conversion",
                     "FAOSTAT drained organic soils",
                 ),
@@ -597,7 +610,8 @@ def render_totals(
             "cover every cause of forest loss, so they sit beside our forest pool and what we drop "
             "together, not our forest pool alone. FAOSTAT's drained organic soils use IPCC defaults by "
             "climate zone, where our peatland occupation is one flat rate per hectare. Grassland has "
-            "no outside figure but EPA's US one, and peatland conversion has none._",
+            "no outside figure but EPA's US one, and peatland conversion has none. The dropped share is "
+            "what is dropped over what is charged plus what is dropped._",
         ]
     )
 
@@ -688,6 +702,105 @@ def render_calue(
             "by livestock head counts over density, pigs and chickens included. Its groups put seed "
             "cotton among oil crops; coffee, cocoa, tea and tobacco among spices; natural rubber "
             "among fibers; and nuts among pulses._",
+        ]
+    )
+
+
+def render_summary(
+    agreement: pandas.DataFrame,
+    comparisons: pandas.DataFrame,
+    crop_treatment: pandas.DataFrame,
+    dropped_shares: pandas.DataFrame,
+) -> str:
+    """The report in four paragraphs that read whole without the rest of it."""
+    share = {
+        group: format_share(share=float(value))
+        for group, value in crop_treatment["share"].items()
+    }
+    per_hectare = agreement[agreement["per_harvested_hectare"]].set_index(
+        "methodology"
+    )["skill_score"]
+    skill = comparisons["statistic"] == schema.Statistic.SKILL_SCORE
+    orbae = {
+        measure: comparisons.loc[
+            skill & (comparisons["measure"] == measure), "ratio"
+        ].median()
+        for measure in (
+            targets.Measure.SLUC_OVER_ORBAE,
+            targets.Measure.JDLUC_PROXY_OVER_ORBAE,
+        )
+    }
+    controls = comparisons[
+        comparisons["is_control"]
+        & comparisons["baseline"].notna()
+        & comparisons["ratio"].notna()
+    ]
+    severities = [
+        finding.severity for finding in get_control_findings(comparisons=comparisons)
+    ]
+    moved = severities.count(schema.Severity.DEFECT)
+    stale = severities.count(schema.Severity.ADVISORY)
+    return "\n\n".join(
+        [
+            "### Summary",
+            "**Comprehensiveness.** WRI puts the emissions of forest cleared for crops at "
+            f"{format_megatonnes(tonnes=float(crop_treatment['tonnes'].sum()))} Mt CO2e in "
+            f"{schema.ASSESSMENT_YEAR:d}. Of that, {share[schema.CropTreatment.CROPLAND_MAP]:s} is on annual "
+            "and herbaceous crops, which the general cropland map finds, "
+            f"{share[schema.CropTreatment.OIL_PALM_MAP]:s} on oil palm and "
+            f"{share[schema.CropTreatment.COCOA_COFFEE_MAPS]:s} on cocoa and coffee, which have maps of "
+            f"their own. {share[schema.CropTreatment.NO_MAP]:s} is on coconut, fruit and tea, which have "
+            f"none, and {share[schema.CropTreatment.WRI_CATCH_ALL]:s} on WRI's catch-all of other crops, rubber "
+            "among them, which compares with no single commodity of ours. Worldwide, "
+            f"{format_share(share=float(dropped_shares[schema.STATISTICAL][schema.WORLD]))} of "
+            "the emissions the statistical leg traces and "
+            f"{format_share(share=float(dropped_shares[schema.JURISDICTIONAL_DIRECT_PROXY][schema.WORLD]))} "
+            "of the proxy leg's are dropped: land cleared and then shown by no map as cropland or "
+            "pasture, reported but charged to no commodity.",
+            "**LSRS.** Each factor counts conversions out of forest, rangeland and pasture over the "
+            "20 years to the assessment year, linearly discounted, with the carbon in vegetation, "
+            "soil and drained peat. Forest cleared for coconut, fruit or tea is reported as dropped "
+            "rather than charged to the crop, unless the general cropland map finds the crop there.",
+            "**Accuracy.** Our levels differ from other estimates by method, so accuracy is read "
+            "from orderings, each scored by how far it beats ordering the same places by our crop "
+            "hectares alone: 1 is perfect, 0 no better. Ordering countries by crop emissions per "
+            "harvested hectare against CALUE, the statistical leg scores "
+            f"{format_number(precision=2, value=float(per_hectare[schema.STATISTICAL]))} and the "
+            "proxy leg "
+            f"{format_number(precision=2, value=float(per_hectare[schema.JURISDICTIONAL_DIRECT_PROXY]))}. "
+            "Ordering provinces by factor against Orbae, the median score is "
+            f"{format_number(precision=2, value=float(orbae[targets.Measure.SLUC_OVER_ORBAE]))} "
+            "for the statistical leg and "
+            f"{format_number(precision=2, value=float(orbae[targets.Measure.JDLUC_PROXY_OVER_ORBAE]))} "
+            f"for the proxy leg. Of {len(controls):d} controls, {len(controls) - moved - stale:d} "
+            f"hold their frozen values, {moved:d} moved, and {stale:d} could not be judged because "
+            "the outside data they were frozen against has changed.",
+            "**Plan.** In 2027, maps of single crops where the general cropland map misses them, "
+            "starting with the tree crops above, so that their clearing is charged rather than "
+            "dropped.",
+        ]
+    )
+
+
+def render_crop_treatment(crop_treatment: pandas.DataFrame) -> str:
+    """WRI's crop deforestation emissions, grouped by how the pipeline treats each crop."""
+    rows = [
+        [
+            str(group),
+            format_megatonnes(tonnes=float(row["tonnes"])),
+            format_share(share=float(row["share"])),
+        ]
+        for group, row in crop_treatment.to_dict("index").items()
+    ]
+    return "\n\n".join(
+        [
+            "### WRI's crop deforestation, by whether a map lets us charge the clearing to the crop",
+            format_markdown_table(
+                headers=("Crops", "WRI (Mt CO2e)", "share"), rows=rows
+            ),
+            f"_WRI's {schema.ASSESSMENT_YEAR:d} deforestation emissions, linearly discounted, "
+            "summed over every crop and country it publishes. Forest cleared for a crop with no "
+            "map of its own is dropped unless the general cropland map finds the crop._",
         ]
     )
 

@@ -220,3 +220,28 @@ def test_an_armed_control_that_reached_no_row_is_not_silent() -> None:
     assert finding.affected_rows == 1
     assert finding.affected_iso_3166s == (missing.target.iso_3166,)
     assert missing.target.slug in finding.message
+
+
+def test_the_summary_counts_a_stale_control_as_neither_holding_nor_moved() -> None:
+    """Of the fixture's five controls two moved and one was frozen against superseded anchors."""
+    crop_treatment = pandas.DataFrame(
+        {"share": 0.2, "tonnes": 1e6}, index=list(schema.CropTreatment)
+    )
+    summary = report.render_summary(
+        agreement=pandas.DataFrame(
+            {
+                "methodology": [schema.STATISTICAL, schema.JURISDICTIONAL_DIRECT_PROXY],
+                "per_harvested_hectare": [True, True],
+                "skill_score": [0.25, 0.4],
+            }
+        ),
+        comparisons=fixture.get_comparisons(),
+        crop_treatment=crop_treatment,
+        dropped_shares=pandas.DataFrame(
+            {schema.STATISTICAL: [0.5], schema.JURISDICTIONAL_DIRECT_PROXY: [0.5]},
+            index=[schema.WORLD],
+        ),
+    )
+    assert (
+        "Of 5 controls, 2 hold their frozen values, 2 moved, and 1 could not" in summary
+    )

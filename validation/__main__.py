@@ -44,7 +44,8 @@ class Stage(enum.StrEnum):
 class Section(enum.StrEnum):
     """The report's sections, in the order they are printed.
 
-    Ordering is deliberate. `ELIGIBLE` comes first because it establishes the universe the rest is
+    Ordering is deliberate. `SUMMARY` comes first and reads whole on its own; `CROP_TREATMENT` follows it,
+    sizing what WRI's crop deforestation falls on before any comparison. `ELIGIBLE` comes next because it establishes the universe the rest is
     drawn from, and because it carries the one BLOCKING finding measurable from the anchors alone: the
     pairs the pipeline cannot produce a comparable number for at all outrank any disagreement about
     a number it can. `COMPARISONS` carries the findings, which outrank the anchor tables inside it.
@@ -53,6 +54,8 @@ class Section(enum.StrEnum):
     beside published ones.
     """
 
+    SUMMARY = enum.auto()
+    CROP_TREATMENT = enum.auto()
     ELIGIBLE = enum.auto()
     ANCHORS = enum.auto()
     COMPARISONS = enum.auto()
@@ -101,7 +104,21 @@ def get_document(
         harvested=prepare.get_harvested_hectares(year=prepare.CALUE_YEAR),
     )
     eligible = prepare.get_eligible(commodity_id_to_name=commodity_id_to_name)
+    crop_treatment = prepare.get_wri_crop_treatment(
+        emissions=prepare.read_wri_national_emissions(gas_scope="CO2e")
+    )
+    leg_totals = prepare.get_leg_totals(table=table)
+    dropped_shares = prepare.get_dropped_shares(leg_totals=leg_totals)
     rendered = {
+        Section.SUMMARY: report.render_summary(
+            agreement=calue_agreement,
+            comparisons=comparisons,
+            crop_treatment=crop_treatment,
+            dropped_shares=dropped_shares,
+        ),
+        Section.CROP_TREATMENT: report.render_crop_treatment(
+            crop_treatment=crop_treatment
+        ),
         Section.ELIGIBLE: report.render_eligible(
             eligible=eligible,
             findings=prepare.get_perennial_findings(eligible=eligible),
@@ -137,10 +154,11 @@ def get_document(
             shares=prepare.get_calue_shares(calue=calue, comparable=calue_comparable),
         ),
         Section.TOTALS: report.render_totals(
+            dropped_shares=dropped_shares,
             iso_3166s=tuple(
                 sorted({target.iso_3166 for target in targets.iter_targets()})
             ),
-            leg_totals=prepare.get_leg_totals(table=table),
+            leg_totals=leg_totals,
             outside=prepare.get_outside_totals(year=year),
         ),
     }

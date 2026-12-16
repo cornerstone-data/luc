@@ -264,6 +264,38 @@ def read_wri_national_emissions(gas_scope: str = "CO2") -> pandas.DataFrame:
     return pandas.concat(frames, ignore_index=True)
 
 
+# Every crop WRI publishes, on the general cropland map unless named here
+WRI_CROP_CODE_TO_TREATMENT = dict.fromkeys(
+    pull.WRI_CROP_CODES, schema.CropTreatment.CROPLAND_MAP
+) | {
+    ifpri_mapspam.CANONICAL_CROP_CLS.OILP.name: schema.CropTreatment.OIL_PALM_MAP,
+    ifpri_mapspam.CANONICAL_CROP_CLS.ACOF.name: schema.CropTreatment.COCOA_COFFEE_MAPS,
+    ifpri_mapspam.CANONICAL_CROP_CLS.COCO.name: schema.CropTreatment.COCOA_COFFEE_MAPS,
+    ifpri_mapspam.CANONICAL_CROP_CLS.RCOF.name: schema.CropTreatment.COCOA_COFFEE_MAPS,
+    ifpri_mapspam.CANONICAL_CROP_CLS.CNUT.name: schema.CropTreatment.NO_MAP,
+    ifpri_mapspam.CANONICAL_CROP_CLS.TEAS.name: schema.CropTreatment.NO_MAP,
+    ifpri_mapspam.CANONICAL_CROP_CLS.TEMF.name: schema.CropTreatment.NO_MAP,
+    ifpri_mapspam.CANONICAL_CROP_CLS.TROF.name: schema.CropTreatment.NO_MAP,
+    ifpri_mapspam.CANONICAL_CROP_CLS.REST.name: schema.CropTreatment.WRI_CATCH_ALL,
+}
+assert set(WRI_CROP_CODE_TO_TREATMENT) == set(pull.WRI_CROP_CODES)
+
+
+def get_wri_crop_treatment(emissions: pandas.DataFrame) -> pandas.DataFrame:
+    """WRI's deforestation emissions in `REFERENCE_YEAR` by whether a map lets us charge the clearing
+    to the crop, in tonnes and as a share of the total."""
+    reference = emissions[emissions["year"] == REFERENCE_YEAR]
+    tonnes = (
+        reference.groupby(reference["crop_name"].map(WRI_CROP_CODE_TO_TREATMENT))[
+            "deforestation_tonnes"
+        ]
+        .sum()
+        .reindex(list(schema.CropTreatment), fill_value=0.0)
+        .rename_axis(index="crop_treatment")
+    )
+    return pandas.DataFrame({"share": tonnes / tonnes.sum(), "tonnes": tonnes})
+
+
 def get_anchor_stability(emissions: pandas.DataFrame) -> pandas.DataFrame:
     """How much WRI's factor moves across its five reporting years, per country and crop.
 
@@ -1904,6 +1936,15 @@ def get_leg_totals(table: pandas.DataFrame) -> pandas.DataFrame:
         .melt(id_vars=["scope", "methodology"], value_name="tonnes", var_name="pool")
         .pivot_table(columns="methodology", index=["scope", "pool"], values="tonnes")
     )
+
+
+def get_dropped_shares(leg_totals: pandas.DataFrame) -> pandas.DataFrame:
+    """Per scope and leg, what is dropped as a share of what is charged plus what is dropped."""
+    charged = leg_totals.xs(schema.EmissionPool.TOTAL, level="pool")
+    dropped = leg_totals.xs(schema.EmissionPool.DROPPED, level="pool")
+    shares = dropped / (charged + dropped)
+    assert isinstance(shares, pandas.DataFrame)
+    return shares
 
 
 # --- CALUE ---------------------------------------------------------------------------------------
