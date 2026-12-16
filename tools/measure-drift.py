@@ -936,18 +936,20 @@ def capture(directory: pathlib.Path, label: Side, targets: tuple[Target, ...]) -
         )
 
         # NB: a baseline runs this copy of the tool against its own code, so each of these goes
-        # only to a `trace.workflow` that takes it: one argument retired since, one introduced since
+        # only to a `trace.workflow` that takes it: a baseline's may lack `assessment_year`, take
+        # `skip_glad_crop_filter`, or take the country as `iso_3166s` rather than `iso_3166`
         name_to_value = {
             # NB: written out, since a baseline's `emit` may predate its default; drift is measured
             # in 2020, which every table before the assessment year became a parameter holds
             "assessment_year": 2020,
+            "iso_3166": target.iso_3166,
+            "iso_3166s": (target.iso_3166,),
             "skip_glad_crop_filter": False,
         }
         parameters = inspect.signature(trace.workflow).parameters
         df = trace.workflow(
             commodity_names=commodity_names,
             concurrency=attribute.DEFAULT_CONCURRENCY,
-            iso_3166s=(target.iso_3166,),
             methodology=target.methodology,
             **{
                 name: value

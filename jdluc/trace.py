@@ -335,19 +335,19 @@ def iter_national_from_provincials(
         }  # type: ignore
 
 
-@storage.cache_to_parquet(ignored_args=["concurrency"], version=2)
+@storage.cache_to_parquet(ignored_args=["concurrency"], version=0)
 def workflow(
     assessment_year: int,
     commodity_names: tuple[str, ...],
     concurrency: int,
-    iso_3166s: tuple[str, ...],
+    iso_3166: str,
     methodology: attribute.Methodology,
 ) -> pandas.DataFrame:
     emissions = attribute.workflow(
         assessment_year=assessment_year,
         commodity_names=commodity_names,
         concurrency=concurrency,
-        iso_3166s=iso_3166s,
+        iso_3166s=(iso_3166,),
         methodology=methodology,
     )
     assert emissions.index.names == list(attribute.INDEX_NAMES)
@@ -388,10 +388,9 @@ def workflow(
             str, provincials.index.get_level_values(level="admin_level")
         )
     )
-    iter_national = (
-        national
-        for iso_3166 in iso_3166s
-        for national in iter_national_from_provincials(
+    assert provincials.index.get_level_values("admin_id").str.startswith(iso_3166).all()
+    nationals = pandas.DataFrame.from_records(
+        iter_national_from_provincials(
             assessment_year=assessment_year,
             iso_3166=iso_3166,
             methodology=methodology,
@@ -400,21 +399,10 @@ def workflow(
                     admin_level=worldbank_jurisdictions.AdminLevel.NATIONAL
                 ).loc[iso_3166]["name"]
             ),
-            provincials=provincials[
-                provincials.index.get_level_values("admin_id").str.startswith(iso_3166)
-            ],
+            provincials=provincials,
         )
-    )
-    ret = with_withheld_factors(
-        df=pandas.concat(
-            [
-                provincials,
-                pandas.DataFrame.from_records(iter_national).set_index(
-                    provincials.index.names
-                ),
-            ]
-        )
-    )
+    ).set_index(provincials.index.names)
+    ret = with_withheld_factors(df=pandas.concat([provincials, nationals]))
     commodity_id_to_name = get_commodity_id_to_name(
         crops=faostat.load(dataset=faostat.CROP_DATASET),
         livestock=faostat.load(dataset=faostat.LIVESTOCK_DATASET),
@@ -470,24 +458,35 @@ def main() -> int:
         else (emit.DEFAULT_ASSESSMENT_YEAR,)
     )
     methodology = attribute.Methodology[str(args.methodology_name)]
-    df = pandas.concat(
-        [
+    commodity_names = attribute.get_commodity_names(methodology=methodology)
+    iso_3166s = tuple(
+        sorted(
+            worldbank_jurisdictions.get_all_iso_3166s()
+            if args.backfill
+            else args.iso_3166s
+        )
+    )
+    dfs: list[pandas.DataFrame] = []
+    for assessment_year in assessment_years:
+        # NB: every country at once, so tiles from all of them run in parallel
+        attribute.workflow(
+            assessment_year=assessment_year,
+            commodity_names=commodity_names,
+            concurrency=int(args.concurrency),
+            iso_3166s=iso_3166s,
+            methodology=methodology,
+        )
+        dfs.extend(
             workflow(
                 assessment_year=assessment_year,
-                commodity_names=attribute.get_commodity_names(methodology=methodology),
+                commodity_names=commodity_names,
                 concurrency=int(args.concurrency),
-                iso_3166s=tuple(
-                    sorted(
-                        worldbank_jurisdictions.get_all_iso_3166s()
-                        if args.backfill
-                        else args.iso_3166s
-                    )
-                ),
+                iso_3166=iso_3166,
                 methodology=methodology,
             )
-            for assessment_year in assessment_years
-        ]
-    )
+            for iso_3166 in iso_3166s
+        )
+    df = pandas.concat(dfs)
     if args.display_results:
         print(df.to_string())
     return 0
