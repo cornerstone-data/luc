@@ -1764,15 +1764,17 @@ class OutsideTotal:
 
 
 # The Global Carbon Budget 2025 (Friedlingstein et al., Earth System Science Data 18, 3211, 2026):
-# 2015-2024 means in GtC a year. EPA: 2020, in MMT CO2 Eq., from chapter 6 of the Inventory of U.S.
-# Greenhouse Gas Emissions and Sinks: 1990-2022, read in its February 2024 public-review draft.
+# 2015-2024 means in GtC a year. Its deforestation, 1.9, includes clearing in shifting-cultivation
+# cycles; the permanent part, 1.1 (Sect. 3.2.2), is the one set beside clearing that lasts. EPA:
+# 2020, in MMT CO2 Eq., from chapter 6 of the Inventory of U.S. Greenhouse Gas Emissions and
+# Sinks: 1990-2022, read in its February 2024 public-review draft.
 TRANSCRIBED_TOTALS = (
     OutsideTotal(
-        label="gross deforestation, 1.9 GtC a year",
+        label="permanent deforestation, 1.1 GtC a year",
         pool=schema.EmissionPool.FOREST,
         scope=schema.WORLD,
         source=schema.Source.GLOBAL_CARBON_BUDGET,
-        tonnes=1.9e9 * TONNES_CO2_PER_TONNE_C,
+        tonnes=1.1e9 * TONNES_CO2_PER_TONNE_C,
     ),
     OutsideTotal(
         label="net land-use change, 1.4 GtC a year",
