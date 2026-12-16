@@ -35,6 +35,7 @@ def convert_geotiff_to_cog(
     no_data: float | int | None,
     path_to_cog: str,
     path_to_geotiff: str,
+    creation_options: dict[str, str] | None = None,
 ) -> None:
     logger.info(f"Setting {no_data=:} and {metadata=:} for {path_to_geotiff=:s}")
     # NB: build the overviews in a separate file that stores the bands pixel by pixel.  Inside a
@@ -69,6 +70,7 @@ def convert_geotiff_to_cog(
         NUM_THREADS="ALL_CPUS",
         OVERVIEWS="FORCE_USE_EXISTING",
         driver="COG",
+        **(creation_options or {}),
     )
 
 
