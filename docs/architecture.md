@@ -141,18 +141,18 @@ The benchmark below is a global backfill, covering all 280 ten-degree tiles and 
 | Ingest                                  | ~1 h       | VM, v202609                             | source tiles (COG)                  | 305 GiB           |
 | Harmonize                               | ~53 h      | VM, v202609, 16 dask workers            | common-grid `xarray.Dataset` (zarr) | 1.2 TiB           |
 | Emit                                    | ~24 h      | VM, v202612, two processes of 8 workers | per-pixel emissions (zarr)          | 101 GiB (v202610) |
-| Attribute (Statistical)                 | ~10.5 h    | VM, v202612, estimated, two processes   | downscale (zarr), rollup (parquet)  | 36 MiB (v202610)  |
-| Attribute (Jurisdictional Direct Proxy) | ~10 h      | VM, v202612, estimated, two processes   | downscale (zarr), rollup (parquet)  | 66 MiB            |
-| Attribute (Jurisdictional Direct)       | ~30 m      | M4, v202610                             | rollup (parquet)                    | < 1 MiB           |
-| Trace                                   | ~3 m       | VM, v202611, one run per leg            | EF tables (parquet)                 | ~17 MiB           |
+| Attribute (Statistical)                 | ~10.5 h    | VM, v202612, estimated, two processes   | downscale (zarr), rollup (parquet)  | 48 MiB (v202612)  |
+| Attribute (Jurisdictional Direct Proxy) | ~10 h      | VM, v202612, estimated, two processes   | downscale (zarr), rollup (parquet)  | 66 MiB (v202612)  |
+| Attribute (Jurisdictional Direct)       | ~30 m      | M4, v202610                             | rollup (parquet)                    | < 1 MiB (v202612) |
+| Trace                                   | ~3 m       | VM, v202611, one run per leg            | EF tables (parquet)                 | 18 MiB (v202612)  |
 
 Emit ran at about 10 minutes a tile per process, per assessment year. The statistical downscale took about 3 minutes a tile on the VM (8–9 cores, 3–4 GB) and 1.2 on the M4, and its rollup about 3 seconds a province; the proxy downscale about 3 minutes on the VM and 1.2 on the M4, and its rollup about 2 seconds a province. The two estimated attribute rows are 279 tiles at the per-tile rates measured with the VM's CPU shared by three or four attribute processes (about 4.5 minutes statistical and 4.2 proxy, provinces included), split across two processes. On Linux, `jdluc` pins OpenBLAS, numpy's matrix library, to one thread when it is imported (`jdluc/__init__.py`); at OpenBLAS's default of a thread per core, the statistical downscale ran about 2.4 times slower on the VM.
 
 End-to-end ≈ **4 days** on a single host for one assessment year, or about a day and a half across three — harmonize and emit split into disjoint `--modulus` shards, attribute into disjoint country sets. Harmonize dominates. Each further assessment year adds emit, attribute and trace.
 
-Storage is dominated by harmonize, whose common-grid `xarray.Dataset` is 92% of the cache: it carries 56 bands of a dense 40,000-square grid per tile regardless of what that tile contains. Emit's per-pixel grid is an order of magnitude smaller, and the downscaled layers three orders smaller again — those are masked to cropland, so most chunks are entirely fill and are never written at all. Every parquet the pipeline produced in the v202609 backfill, across both legs and its 220 countries, came to 80 MiB.
+Storage is dominated by harmonize, whose common-grid `xarray.Dataset` is 92% of the cache: it carries 56 bands of a dense 40,000-square grid per tile regardless of what that tile contains. Emit's per-pixel grid is an order of magnitude smaller, and the downscaled layers three orders smaller again — those are masked to cropland, so most chunks are entirely fill and are never written at all. Every parquet the v202612 backfill wrote, the three legs' rollups and traces over 221 countries, came to 48 MiB per assessment year.
 
-The zarr figures are a stratified sample rather than a sweep: summing every chunk object means listing millions of them, so twelve stores per stage were sized across land-fraction bands and scaled by the number present, which leaves harmonize with an interval of roughly ±20%.
+The attribute and trace figures sum every object, found by its cache key. The harmonize and emit figures are a stratified sample rather than a sweep: summing every chunk object means listing millions of them, so twelve stores per stage were sized across land-fraction bands and scaled by the number present, which leaves harmonize with an interval of roughly ±20%.
 
 ### Why the United States first
 
