@@ -106,10 +106,13 @@ def write_dask_dataset_to_zarr(dset: xarray.Dataset, path_to_zarr: str) -> None:
 
 def open_zarr_to_dask_dataset(path_to_zarr: str) -> xarray.Dataset:
     import rioxarray  # noqa
+    import zarr
 
     path_to_zarr = path_to_zarr.rstrip("/")
     logger.info(f"Loading {path_to_zarr=:s}")
-    with warnings.catch_warnings():
+    # Opening reads one metadata object per band, and a stack can hold hundreds of
+    # bands; zarr's default of 10 reads in flight makes that take seconds remotely.
+    with warnings.catch_warnings(), zarr.config.set({"async.concurrency": 100}):
         warnings.filterwarnings(
             "ignore", message="Object at complete is not recognized"
         )
