@@ -77,7 +77,7 @@ ______________________________________________________________________
 
 ### Source datasets
 
-Every input is ingested from its upstream publisher into cloud storage as tiled Cloud-Optimized GeoTIFFs (COGs, raster), FlatGeobuf (vector), or parquet (tabular), tagged with provenance metadata. One module per dataset lives under `jdluc/datasets/`. The ingestion and harmonization machinery that produces these analysis-ready copies is described in `architecture.md`.
+Every input is ingested from its upstream publisher into cloud storage as tiled Cloud-Optimized GeoTIFFs (COGs, raster), FlatGeobuf (vector), or parquet (tabular), tagged with provenance metadata. The one exception is the IPCC climate zones: the IPCC's server refuses automated downloads, so they are ingested from a copy of its zip kept in the ingest bucket. One module per dataset lives under `jdluc/datasets/`. The ingestion and harmonization machinery that produces these analysis-ready copies is described in `architecture.md`.
 
 | Dataset                            | Role                                                                                                                                      | Source                                      | Kind    |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------- |
@@ -90,7 +90,7 @@ Every input is ingested from its upstream publisher into cloud storage as tiled 
 | **Huang BGB**                      | Forest below-ground (root) biomass                                                                                                        | Figshare (doi:10.6084/m9.figshare.12199637) | raster  |
 | **SoilGrids OCS (0–30 cm)**        | Soil organic carbon stock                                                                                                                 | ISRIC SoilGrids (WCS)                       | raster  |
 | **GNW Global Peatlands**           | Binary peatland mask                                                                                                                      | GNW data-api (`gfw_peatlands` v20230315)    | raster  |
-| **IPCC climate zones**             | Climate domain per pixel (drives IPCC factors)                                                                                            | Zenodo (doi:10.5281/zenodo.7303808)         | raster  |
+| **IPCC climate zones**             | Climate domain per pixel (drives IPCC factors)                                                                                            | IPCC, via a copy in the ingest bucket       | raster  |
 | **USDA NASS CDL**                  | US per-pixel crop identity, 2020–2025 (jurisdictional-direct leg)                                                                         | USDA Cropland Data Layer                    | raster  |
 | **IFPRI MapSPAM**                  | Global per-crop physical area + production, 2000/2005/2010/2020 (statistical leg)                                                         | Harvard Dataverse                           | raster  |
 | **USDA NASS QuickStats**           | State-level crop yields (jurisdictional-direct production)                                                                                | NASS QuickStats API                         | tabular |
@@ -314,7 +314,7 @@ Primary datasets and standards this methodology depends on. Exact values, factor
 - Forest root biomass — Huang et al. (2021). https://doi.org/10.5194/essd-13-4263-2021
 - Soil organic carbon stock — ISRIC SoilGrids.
 - Peatland extent — Global Nature Watch Global Peatlands.
-- Climate domain — Lewis (2022) raster, built from the IPCC 2019 Refinement decision tree. https://doi.org/10.5281/zenodo.7303808
+- Climate domain — IPCC climate zones 1985-2015, Audebert et al. (2021): an updated version of Figure 3A.5.1 in Volume 4, Chapter 3 of the IPCC 2019 Refinement, made with the decision tree in its Figure 3A.5.2. https://www.ipcc-nggip.iges.or.jp/faq/img/IPCC_Climate_Zones_Map_raster.zip
 
 **Commodity & jurisdiction datasets**
 
