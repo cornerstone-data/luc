@@ -7,7 +7,7 @@ import warnings
 import pytest
 import xarray
 
-from jdluc import emit
+from jdluc import emit, geo
 from jdluc.datasets import faostat, gpw_livestock, ifpri_mapspam
 from jdluc.datasets.gpw_livestock import (
     Livestock,
@@ -105,7 +105,7 @@ def get_dset(
             dset=dset, species_to_units_per_head=units_per_head or UNITS_PER_HEAD
         )
         | {
-            "hectares-per-cell:ha": emit.get_hectares_per_pixel(
+            "hectares-per-cell:ha": geo.get_hectares_per_pixel(
                 darray=dset["pasture:fraction:2020"]
             )
         }

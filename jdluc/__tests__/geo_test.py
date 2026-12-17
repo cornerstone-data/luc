@@ -18,6 +18,7 @@ from jdluc.geo import (
     convert_vector_to_flatgeobuf,
     downscale_dset,
     get_chunk_size,
+    get_hectares_per_pixel,
     get_overlap_weights,
     get_overview_level,
     get_weighted_sums,
@@ -550,3 +551,30 @@ def test_convert_vector_to_flatgeobuf_repairs_only_mojibake(
     assert get_dissolved_names(records=[("AAA", stored, 1.0)], tmp_path=tmp_path) == {
         "AAA": expected
     }
+
+
+@pytest.mark.parametrize(
+    ("southern_edge_degrees", "expected"),
+    [
+        # Expected values are pyproj.Geod(ellps="WGS84").polygon_area_perimeter of the cell
+        pytest.param(0, 0.07693170049547832, id="glad-cell-at-the-equator"),
+        pytest.param(60, 0.038854890504479406, id="glad-cell-at-60-degrees-north"),
+    ],
+)
+def test_get_hectares_per_pixel(southern_edge_degrees: int, expected: float) -> None:
+    spacing = 1 / 4000
+    result = get_hectares_per_pixel(
+        darray=xarray.DataArray(
+            coords={
+                "y": [
+                    southern_edge_degrees + spacing * 3 / 2,
+                    southern_edge_degrees + spacing / 2,
+                ],
+                "x": [spacing / 2, spacing * 3 / 2],
+            },
+            data=numpy.zeros(shape=(2, 2)),
+            dims=("y", "x"),
+        )
+    )
+    assert result.name == "ha"
+    numpy.testing.assert_allclose(result.data[1], [expected, expected], rtol=1e-6)

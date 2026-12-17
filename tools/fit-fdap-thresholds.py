@@ -33,7 +33,7 @@ import rasterio.windows
 import shapely
 import xarray
 
-from jdluc import emit, storage
+from jdluc import geo, storage
 from jdluc.datasets import faostat, fdap, worldbank_jurisdictions
 
 logger = logging.getLogger(__name__)
@@ -96,7 +96,7 @@ def get_iso_3166_to_hectares_per_bin(
         transform=transform,
     )
     # Two columns, since the pixel width comes from the spacing of the x coordinates
-    row_hectares = emit.get_hectares_per_pixel(
+    row_hectares = geo.get_hectares_per_pixel(
         darray=xarray.DataArray(
             coords={
                 "x": transform.c + (numpy.arange(2) + 0.5) * transform.a,
