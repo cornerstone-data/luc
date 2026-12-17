@@ -264,3 +264,37 @@ def test_calue_ranks_its_negative_countries_and_leaves_out_its_empty_ones() -> N
     assert row["skill_score"] == -1.0
     (finding,) = prepare.get_calue_findings(agreement=agreement)
     assert finding.affected_rows == 3
+
+
+def test_wri_crop_treatment_groups_every_crop_by_its_map() -> None:
+    emissions = pandas.DataFrame(
+        {
+            "crop_name": ["MAIZ", "OILP", "CNUT", "REST", "MAIZ"],
+            "deforestation_tonnes": [1.0, 2.0, 3.0, 4.0, 100.0],
+            "year": [prepare.REFERENCE_YEAR] * 4 + [prepare.REFERENCE_YEAR + 1],
+        }
+    )
+    crop_treatment = prepare.get_wri_crop_treatment(emissions=emissions)
+    assert crop_treatment["tonnes"].to_dict() == {
+        schema.CropTreatment.CROPLAND_MAP: 1.0,
+        schema.CropTreatment.OIL_PALM_MAP: 2.0,
+        schema.CropTreatment.COCOA_COFFEE_MAPS: 0.0,
+        schema.CropTreatment.NO_MAP: 3.0,
+        schema.CropTreatment.WRI_CATCH_ALL: 4.0,
+    }
+    assert crop_treatment["share"].sum() == pytest.approx(1.0)
+
+
+def test_the_dropped_share_divides_by_charged_plus_dropped() -> None:
+    leg_totals = pandas.DataFrame(
+        {schema.STATISTICAL: [1.0, 3.0]},
+        index=pandas.MultiIndex.from_tuples(
+            [
+                (schema.WORLD, schema.EmissionPool.TOTAL),
+                (schema.WORLD, schema.EmissionPool.DROPPED),
+            ],
+            names=["scope", "pool"],
+        ),
+    )
+    shares = prepare.get_dropped_shares(leg_totals=leg_totals)
+    assert shares.loc[schema.WORLD, schema.STATISTICAL] == 0.75

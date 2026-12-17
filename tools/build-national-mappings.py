@@ -149,6 +149,9 @@ def normalize(name: str) -> str:
 
 def download_world_bank(path: pathlib.Path) -> None:
     path.parent.mkdir(exist_ok=True, parents=True)
+    # NB: writing a GeoPackage that exists adds a layer beside the old ones, and `load_world_bank`
+    # reads the first, so a re-download would read the old boundaries
+    path.unlink(missing_ok=True)
     worldbank_jurisdictions.ADMIN_1_DATASET.save_tile_id_to_local_path(
         str(path), tiling.WHOLE_WORLD_TILE_ID
     )
@@ -464,14 +467,14 @@ def write_orbae_map(
                     "dataset": worldbank_jurisdictions.ADMIN_1_DATASET.product_name,
                     "version": worldbank_jurisdictions.ADMIN_1_DATASET.version,
                 },
-                "matched": dict(sorted(matched.items())),
+                "matched": matched,
                 "coverage": {
                     iso_3166: round(
                         sum(1 for name in these if f"{iso_3166:s}:{name:s}" in matched)
                         / len(these),
                         3,
                     )
-                    for iso_3166, these in sorted(names.items())
+                    for iso_3166, these in names.items()
                 },
                 "unmatched": {
                     iso_3166: sorted(
@@ -479,11 +482,12 @@ def write_orbae_map(
                         for name in these
                         if f"{iso_3166:s}:{name:s}" not in matched
                     )
-                    for iso_3166, these in sorted(names.items())
+                    for iso_3166, these in names.items()
                     if any(f"{iso_3166:s}:{name:s}" not in matched for name in these)
                 },
             },
             indent=2,
+            sort_keys=True,
         )
         + "\n"
     )
@@ -534,23 +538,20 @@ def main() -> int:
                     "dataset": worldbank_jurisdictions.ADMIN_1_DATASET.product_name,
                     "version": worldbank_jurisdictions.ADMIN_1_DATASET.version,
                 },
-                "matched": dict(sorted(matched.items())),
+                "matched": matched,
                 "unmatched_gadm": {
-                    iso_3166: sorted(ids)
-                    for iso_3166, ids in sorted(unmatched_gadm.items())
+                    iso_3166: sorted(ids) for iso_3166, ids in unmatched_gadm.items()
                 },
-                "unmatched_world_bank": dict(sorted(unmatched_world_bank.items())),
+                "unmatched_world_bank": unmatched_world_bank,
                 "area_coverage": {
                     iso_3166: round(share, 4)
-                    for iso_3166, share in sorted(
-                        get_coverage(
-                            claimed=set(matched.values()), world_bank=world_bank
-                        ).items()
-                    )
+                    for iso_3166, share in get_coverage(
+                        claimed=set(matched.values()), world_bank=world_bank
+                    ).items()
                 },
             },
             indent=2,
-            sort_keys=False,
+            sort_keys=True,
         )
         + "\n"
     )

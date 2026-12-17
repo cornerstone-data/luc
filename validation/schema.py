@@ -180,6 +180,16 @@ class Confidence(enum.IntEnum):
     HIGH = 3
 
 
+class CropTreatment(enum.StrEnum):
+    """How the pipeline treats forest cleared for a crop WRI publishes."""
+
+    CROPLAND_MAP = "annual and herbaceous crops, on the general cropland map"
+    OIL_PALM_MAP = "oil palm, on its own map"
+    COCOA_COFFEE_MAPS = "cocoa and coffee, on their own maps"
+    NO_MAP = "coconut, fruit and tea, with no map of their own"
+    WRI_CATCH_ALL = "WRI's catch-all of other crops, rubber among them"
+
+
 class Severity(enum.StrEnum):
     """Why a finding is worth reading, independent of its size.
 
