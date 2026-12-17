@@ -5,25 +5,24 @@
     "Controls live here too, one `controls` list per pair, so the pair identity has a single source.",
     "`inherited` is a prior figure used once as a sanity check when `baseline` is first set;",
     "a control fires against `baseline` alone, and a null baseline means not yet frozen.",
-    "Orbae measures are rank controls, not level ones: its export is assessment year 2023 with no 2020",
-    "export coming, so `statistic` is RANK_CORRELATION and their tolerance is in correlation units.",
-    "ORBAE_OVER_WRI holds no term of ours, so movement in it means an anchor was revised rather than",
-    "the pipeline moving, and it is the one measure freezable from the anchors alone. Its cross-country",
-    "rank agreement is weakest for soy (+0.135) and oil palm (+0.018), which the per-country baselines",
-    "below measure every run rather than noting once.",
+    "Orbae measures do not hold a level: our legs sit about 2x from Orbae per country and crop",
+    "whichever of our years its rows meet. They hold a SKILL_SCORE, how far our rank correlation",
+    "beats the same ranking with our hectares in place of our emissions, and their tolerance is in",
+    "skill units.",
     "Deforestation figures in the reasons are WRI's for 2020, in Mt of CO2, at the pinned commit.",
     "They are linearly discounted over 20 years -- the same GHGP basis as ours, which is what makes",
     "them comparable -- and they are why a pair is here, not a result.",
-    "All fifty-five controls are frozen. The Orbae/WRI ranks were baselined from the anchors alone,",
-    "since both sides are external; the rest from the first comparison of our own figures, the",
-    "twenty-five on the proxy leg on the v202611 table. Those guard what the other thirty do not: the",
+    "All forty-eight controls are frozen, from the first comparison of our own figures, the",
+    "twenty-five on the proxy leg on the v202611 table. Those guard what the other twenty-three do not: the",
     "proxy leg's forest against WRI and its placement against Orbae (emissions ranks, which carry no",
     "production term), CROPGRIDS placement against the direct leg's US states, and how the two",
     "global legs split a country's total among crops, the only guard outside the USA that reaches",
     "grassland and peat. Twelve were re-baselined on the v202612 table (2020), where #46 and #48",
     "moved them: sLUC/jdLUC for USA wheat and sugar cane; proxy/sLUC for BRA and PRY soy and COD",
     "maize; sLUC/WRI for BRA and PRY soy; sLUC/Orbae for ARG maize, BRA and PRY soy, and USA maize and",
-    "cotton. Six of",
+    "cotton. The twenty-one controls that rank were re-baselined as skill scores on the v202612",
+    "table, the seventeen against Orbae on the 20261204 export with its 2023 and 2024 rows meeting",
+    "our 2024. Six of",
     "the seven sLUC/WRI controls carrying an inherited figure reproduce it within its quoted",
     "precision, CAF MAIZE sitting 11% under. The three sLUC/jdLUC controls carrying one do not:",
     "peatland occupation is weighted by each crop's hectares rather than by its share of the",
@@ -87,28 +86,15 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.571,
+          "baseline": 0.461,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
-          "note": "Third-closest sLUC/Orbae rank in the set, after ARG and USA soy.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.868,
-          "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 16 shared provinces.",
-          "statistic": "RANK_CORRELATION",
+          "note": "Fifth of the seven sLUC/Orbae scores in the set, behind both Argentine pairs and US soy and maize.",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
@@ -123,15 +109,15 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.968,
+          "baseline": -0.667,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_PROXY_OVER_ORBAE_EMISSIONS",
           "note": "Over 15 provinces. The proxy leg's placement within the country. Emissions rather than factor, because the emissions carry no production term, so the leg's FAOSTAT split cannot move it.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
@@ -192,28 +178,15 @@
           "tolerance": 0.1
         },
         {
-          "baseline": -0.05,
+          "baseline": 0.074,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
-          "note": "The weakest sLUC/Orbae rank in the set.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.441,
-          "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 16 shared provinces at 100% area coverage. The value is low because soy is the crop the two anchors agree least on, and freezing it is how a change in that disagreement surfaces.",
-          "statistic": "RANK_CORRELATION",
+          "note": "The second-weakest sLUC/Orbae score in the set, above only US cotton.",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
@@ -228,15 +201,15 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.957,
+          "baseline": 0.474,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_PROXY_OVER_ORBAE_EMISSIONS",
           "note": "Over 15 provinces. The proxy leg's placement within the country. Emissions rather than factor, because the emissions carry no production term, so the leg's FAOSTAT split cannot move it.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
@@ -249,7 +222,7 @@
         }
       ],
       "iso_3166": "PRY",
-      "reason": "15 Mt on 18 provinces at 100% coverage. Chaco dry forest rather than humid tropical, and soy holds constant against BRA, ARG and BOL. Holds the dry-forest/soy control slot, on two qualifications the other Chaco soy pairs lack: WRI's row here is self-consistent, at a deforestation-linked share of 0.669 of harvested area, and Orbae shares 16 of its provinces, enough to freeze the Orbae/WRI rank from the anchors alone."
+      "reason": "15 Mt on 18 provinces at 100% coverage. Chaco dry forest rather than humid tropical, and soy holds constant against BRA, ARG and BOL. Holds the dry-forest/soy control slot, on two qualifications the other Chaco soy pairs lack: WRI's row here is self-consistent, at a deforestation-linked share of 0.669 of harvested area, and Orbae shares 16 of its provinces, enough for a rank against Orbae."
     },
     {
       "basis": "ranked",
@@ -402,61 +375,48 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.629,
+          "baseline": 0.39,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_OVER_ORBAE",
-          "note": "The only method-family-matched comparison in the design: every Orbae row is Method=jdLUC, and the USA is the one jurisdiction where we run a jdLUC leg.",
-          "statistic": "RANK_CORRELATION",
+          "note": "The only method-family-matched comparison in the design: every Orbae row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg.",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.538,
+          "baseline": 0.517,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
           "note": "sLUC against the same anchor the jdLUC pair uses, so the two together separate method family from leg.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.738,
+          "baseline": -0.017,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 44 shared provinces, the widest join in the set.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.919,
-          "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_PROXY_OVER_ORBAE_EMISSIONS",
           "note": "Over 48 provinces. The proxy leg's placement within the country. Emissions rather than factor, because the emissions carry no production term, so the leg's FAOSTAT split cannot move it.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.978,
+          "baseline": 0.805,
           "emission_pool": "TOTAL",
           "inherited": null,
           "measure": "JDLUC_OVER_JDLUC_PROXY_EMISSIONS",
           "note": "Over 48 states. CROPGRIDS placement against the direct leg's CDL pixels, the one leg whose crop locations are observed; a move means one leg placed the crop's emissions differently.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         }
       ],
@@ -476,61 +436,48 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.655,
+          "baseline": 0.275,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_OVER_ORBAE",
-          "note": "The only method-family-matched comparison in the design: every Orbae row is Method=jdLUC, and the USA is the one jurisdiction where we run a jdLUC leg.",
-          "statistic": "RANK_CORRELATION",
+          "note": "The only method-family-matched comparison in the design: every Orbae row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg.",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.613,
+          "baseline": 0.569,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
           "note": "sLUC against the same anchor the jdLUC pair uses, so the two together separate method family from leg.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.443,
+          "baseline": 0.491,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 32 shared provinces, and the weakest anchor-against-anchor rank frozen here. The disagreement is a handful of states rather than a broad method difference: dropping the five worst-ranked puts it above the USA MAIZE pair.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.939,
-          "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_PROXY_OVER_ORBAE_EMISSIONS",
           "note": "Over 33 provinces. The proxy leg's placement within the country. Emissions rather than factor, because the emissions carry no production term, so the leg's FAOSTAT split cannot move it.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.988,
+          "baseline": 0.841,
           "emission_pool": "TOTAL",
           "inherited": null,
           "measure": "JDLUC_OVER_JDLUC_PROXY_EMISSIONS",
           "note": "Over 41 states. CROPGRIDS placement against the direct leg's CDL pixels, the one leg whose crop locations are observed; a move means one leg placed the crop's emissions differently.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         }
       ],
@@ -550,12 +497,12 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.972,
+          "baseline": 0.536,
           "emission_pool": "TOTAL",
           "inherited": null,
           "measure": "JDLUC_OVER_JDLUC_PROXY_EMISSIONS",
           "note": "Over 48 states. CROPGRIDS placement against the direct leg's CDL pixels, the one leg whose crop locations are observed; a move means one leg placed the crop's emissions differently.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         }
       ],
@@ -575,61 +522,48 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.924,
+          "baseline": 0.791,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_OVER_ORBAE",
-          "note": "The only method-family-matched comparison in the design: every Orbae row is Method=jdLUC, and the USA is the one jurisdiction where we run a jdLUC leg. +0.924 over the 17 provinces Orbae covers, the highest any US pair reaches -- ahead of soybean at +0.655 and maize at +0.629 -- which is what makes the sLUC row beside it worth reading. Rank rather than ratio: Orbae's export is assessment year 2023 with no 2020 export coming, and level cannot cross that offset (WRI's own spans 1.42x at the median) where provincial rank very nearly can (+0.961).",
-          "statistic": "RANK_CORRELATION",
+          "note": "The only method-family-matched comparison in the design: every Orbae row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg. A skill score of +0.791 (a rank of +0.904 against +0.542 for hectares alone) over the 17 provinces Orbae covers, the highest any US jdLUC/Orbae pair reaches -- ahead of maize at +0.390 and soybean at +0.275 -- which is what makes the sLUC row beside it worth reading. A skill score rather than a ratio: level does not compare against Orbae even with no offset in years, our legs sitting 2.1-2.6x from it at the median per country and crop.",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": -0.007,
+          "baseline": -0.059,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
-          "note": "sLUC against the same anchor the jdLUC pair uses, so the two together separate method family from leg. -0.007 where jdLUC reaches +0.924 over the same provinces against the same anchor: a third party built the jdLUC way ranks cotton the way our jdLUC leg does and not the way our statistical leg does, which is what makes the head-to-head above a finding about that leg rather than about the comparison. Rank rather than ratio, for the reason the jdLUC row gives.",
-          "statistic": "RANK_CORRELATION",
+          "note": "sLUC against the same anchor the jdLUC pair uses, so the two together separate method family from leg. -0.059 where jdLUC reaches +0.791 over the same provinces against the same anchor: a third party built the jdLUC way ranks cotton the way our jdLUC leg does and not the way our statistical leg does, which is what makes the head-to-head above a finding about that leg rather than about the comparison. A skill score rather than a ratio, for the reason the jdLUC row gives.",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.718,
+          "baseline": 0.786,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Baselined at +0.718 over 17 shared provinces at full coverage, from the anchors alone, the same way the maize and soy rows are. It contains no term of ours, so movement means an anchor was revised rather than the pipeline moving. Cotton is the second-strongest US rank agreement the two anchors reach, behind maize at +0.738 and ahead of soy at +0.443, which is what makes it worth freezing: a weak baseline would report noise. Tolerance is absolute, in correlation units.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.904,
-          "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_PROXY_OVER_ORBAE_EMISSIONS",
           "note": "Over 17 provinces. The proxy leg's placement within the country. Emissions rather than factor, because the emissions carry no production term, so the leg's FAOSTAT split cannot move it.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
-          "baseline": 0.932,
+          "baseline": 0.779,
           "emission_pool": "TOTAL",
           "inherited": null,
           "measure": "JDLUC_OVER_JDLUC_PROXY_EMISSIONS",
           "note": "Over 18 states. CROPGRIDS placement against the direct leg's CDL pixels, the one leg whose crop locations are observed; a move means one leg placed the crop's emissions differently.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         }
       ],
@@ -716,26 +650,13 @@
         {
           "baseline": 0.875,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
           "note": "Second anchor on the Argentine belt.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.886,
-          "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 15 shared provinces.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
@@ -750,15 +671,15 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.929,
+          "baseline": 0.421,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_PROXY_OVER_ORBAE_EMISSIONS",
           "note": "Over 15 provinces. The proxy leg's placement within the country. Emissions rather than factor, because the emissions carry no production term, so the leg's FAOSTAT split cannot move it.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
@@ -789,28 +710,15 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.536,
+          "baseline": 0.611,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "SLUC_OVER_ORBAE",
           "note": "Second anchor on the Argentine belt, maize beside soy.",
-          "statistic": "RANK_CORRELATION",
-          "tolerance": 0.1
-        },
-        {
-          "baseline": 0.8,
-          "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f",
-            "WRI": "559fe23eb752"
-          },
-          "emission_pool": "FOREST",
-          "inherited": null,
-          "measure": "ORBAE_OVER_WRI",
-          "note": "Over 15 shared provinces.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
@@ -825,15 +733,15 @@
           "tolerance": 0.1
         },
         {
-          "baseline": 0.946,
+          "baseline": 0.661,
           "baseline_source_versions": {
-            "ORBAE": "22830b2b1f1f"
+            "ORBAE": "b3be791fb2ab"
           },
           "emission_pool": "LUC_ONLY",
           "inherited": null,
           "measure": "JDLUC_PROXY_OVER_ORBAE_EMISSIONS",
           "note": "Over 15 provinces. The proxy leg's placement within the country. Emissions rather than factor, because the emissions carry no production term, so the leg's FAOSTAT split cannot move it.",
-          "statistic": "RANK_CORRELATION",
+          "statistic": "SKILL_SCORE",
           "tolerance": 0.1
         },
         {
@@ -852,7 +760,7 @@
       "basis": "ranked",
       "commodity_id": 236,
       "iso_3166": "BOL",
-      "reason": "9 Mt on only 7 provinces, the thinnest provincial coverage carried, which is itself worth watching. Not a control, on three counts: WRI's row here contradicts itself, giving more deforestation-linked area than FAOSTAT reports harvested (share 1.123); only 3 provinces are shared with Orbae, below the five-province floor, so the Orbae/WRI rank cannot be frozen; and over those 3 the rank is -0.500. A control cannot rest on a row its own anchor disagrees with itself about, so PRY SOYBEAN holds the dry-forest/soy slot instead. This pair remains a target: agreement is a result, and thin coverage is worth watching."
+      "reason": "9 Mt on only 7 provinces, the thinnest provincial coverage carried, which is itself worth watching. Not a control, on two counts: WRI's row here contradicts itself, giving more deforestation-linked area than FAOSTAT reports harvested (share 1.123); and only 3 provinces are shared with Orbae, below the five-province floor. A control cannot rest on a row its own anchor disagrees with itself about, so PRY SOYBEAN holds the dry-forest/soy slot instead. This pair remains a target: agreement is a result, and thin coverage is worth watching."
     },
     {
       "basis": "control",

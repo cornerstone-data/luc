@@ -124,14 +124,16 @@ class Quantity(enum.StrEnum):
 class Statistic(enum.StrEnum):
     """What a control's expected number actually is.
 
-    RANK_CORRELATION exists because Orbae's export is permanently three years off ours: level cannot
-    cross that offset while rank very nearly can, so those controls hold an ordering rather than a
-    magnitude. Declared per control so a correlation is never read, averaged or tolerance-checked as
-    though it were a ratio.
+    SKILL_SCORE exists because level does not compare against Orbae: our legs sit about 2x from it at
+    the median per country and crop, whichever of our years its rows meet, while an ordering does. A
+    rank correlation of emissions in tonnes mostly ranks size, so the score is how far ours beats the
+    same ranking with our hectares in place of our emissions: 1 is a perfect ranking, 0 no better than
+    area alone (`prepare.get_skill_score`). Declared per control so a skill score is never read,
+    averaged or tolerance-checked as though it were a ratio.
     """
 
     RATIO = enum.auto()
-    RANK_CORRELATION = enum.auto()
+    SKILL_SCORE = enum.auto()
 
 
 class Comparability(enum.StrEnum):

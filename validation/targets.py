@@ -29,10 +29,10 @@ from validation import pull, schema
 TARGETS = pull.DATA / "targets.json"
 # A fraction of the baseline, for RATIO controls.
 DEFAULT_TOLERANCE = 0.10
-# Absolute correlation units, for RANK_CORRELATION controls. Rho lives on [-1, 1], so a fraction of
-# the baseline makes the weakest-agreeing control the twitchiest: at +0.443 a relative 10% fires on a
-# move of 0.044 where +0.886 tolerates 0.089, and a baseline near zero would fire on noise.
-DEFAULT_RANK_TOLERANCE = 0.10
+# Absolute skill units, for SKILL_SCORE controls. A fraction of the baseline would make the
+# weakest-scoring control the twitchiest: at +0.443 a relative 10% fires on a move of 0.044 where
+# +0.886 tolerates 0.089, and a baseline near zero would fire on noise.
+DEFAULT_SKILL_TOLERANCE = 0.10
 # `gap` marks a pair included *because* it is expected
 # to fail -- IDN oil palm is in the set for the perennial gap -- which `ranked` would misrepresent.
 BASES = frozenset({"ranked", "control", "reserved", "gap"})
@@ -48,19 +48,13 @@ class Measure(enum.Enum):
     The name is NUMERATOR_OVER_DENOMINATOR. Where a pair is compared on both quantities, the
     emissions measure adds `_EMISSIONS`; the other names predate the quantity, and the value is what
     says which one they compare.
-
-    ORBAE_OVER_WRI contains no term of ours. A change in our pipeline moves SLUC_OVER_WRI and
-    SLUC_OVER_ORBAE together while leaving ORBAE_OVER_WRI unchanged, so an anchor revision is
-    distinguishable from a change in our own figures.
     """
 
     SLUC_OVER_WRI = (schema.Source.SLUC, schema.Source.WRI, schema.Quantity.EMISSIONS)
     SLUC_OVER_ORBAE = (schema.Source.SLUC, schema.Source.ORBAE, schema.Quantity.FACTOR)
-    ORBAE_OVER_WRI = (schema.Source.ORBAE, schema.Source.WRI, schema.Quantity.FACTOR)
     SLUC_OVER_JDLUC = (schema.Source.SLUC, schema.Source.JDLUC, schema.Quantity.FACTOR)
-    # Orbae's every row is Method=jdLUC, and the USA is the one jurisdiction where we run a jdLUC leg
-    # too. Our leg is the numerator, matching every measure but ORBAE_OVER_WRI, which is
-    # anchor-against-anchor and has no term of ours.
+    # Orbae's every row is jdLUC or jdLUC beta, and the USA is the one jurisdiction where we run a jdLUC leg
+    # too. Our leg is the numerator, as in every measure.
     JDLUC_OVER_ORBAE = (
         schema.Source.JDLUC,
         schema.Source.ORBAE,
@@ -168,7 +162,7 @@ class Control:
     """A relationship expected to hold still, with the source of the expectation.
 
     `tolerance` is in the units its `statistic` implies: a fraction of the baseline for a RATIO,
-    absolute correlation units for a RANK_CORRELATION. `iter_controls` supplies the appropriate
+    absolute skill units for a SKILL_SCORE. `iter_controls` supplies the appropriate
     default when the file names none; the field default here is the RATIO one.
     """
 
@@ -235,7 +229,7 @@ def check_document(document: dict[str, typing.Any]) -> None:
             # message says so rather than the bound changing.
             assert 0.0 < row.get("tolerance", DEFAULT_TOLERANCE) <= 1.0, (
                 f"{slug}: tolerance {row.get('tolerance')!r} outside (0, 1] -- a fraction of the "
-                f"baseline for a RATIO, correlation units for a RANK_CORRELATION"
+                f"baseline for a RATIO, skill units for a SKILL_SCORE"
             )
             statistic = row.get("statistic", schema.Statistic.RATIO.name)
             assert statistic in schema.Statistic.__members__, (
@@ -257,15 +251,13 @@ def check_document(document: dict[str, typing.Any]) -> None:
                     f"{slug}: {row['measure']} divides no external anchor, so it cannot be frozen "
                     "against one; what can move it is our own `trace` table"
                 )
-            # A correlation outside [-1, 1] is not a correlation, and a ratio is never negative.
+            # A skill score above 1 beats a perfect ranking, and a ratio is never negative.
             for field in ("inherited", "baseline"):
                 value = row[field]
                 if value is None:
                     continue
-                if statistic == schema.Statistic.RANK_CORRELATION.name:
-                    assert -1.0 <= value <= 1.0, (
-                        f"{slug}: {field} {value!r} outside [-1, 1]"
-                    )
+                if statistic == schema.Statistic.SKILL_SCORE.name:
+                    assert value <= 1.0, f"{slug}: {field} {value!r} above 1"
                 else:
                     assert value > 0.0, (
                         f"{slug}: {field} {value!r} is not a positive ratio"
@@ -284,13 +276,13 @@ def get_default_tolerance(statistic: schema.Statistic) -> float:
     """The band a control gets when `targets.json` names none.
 
     A `match` closed with `assert_never`, so a new `Statistic` member is a mypy error naming it
-    rather than a rank control silently inheriting the ratio band.
+    rather than a skill-score control silently inheriting the ratio band.
     """
     match statistic:
         case schema.Statistic.RATIO:
             return DEFAULT_TOLERANCE
-        case schema.Statistic.RANK_CORRELATION:
-            return DEFAULT_RANK_TOLERANCE
+        case schema.Statistic.SKILL_SCORE:
+            return DEFAULT_SKILL_TOLERANCE
         case _:
             typing.assert_never(statistic)
 

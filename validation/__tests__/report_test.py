@@ -40,12 +40,12 @@ def test_a_missing_value_renders_as_a_dash() -> None:
     ("slug", "fires"),
     (
         pytest.param(
-            "control-xaf-236-orbae_over_wri",
+            "control-xaf-236-sluc_over_orbae",
             False,
-            id="0.057-in-correlation-units-is-inside-the-0.10-band",
+            id="0.057-in-skill-units-is-inside-the-0.10-band",
         ),
         pytest.param(
-            "control-xag-236-orbae_over_wri",
+            "control-xag-236-sluc_over_orbae",
             True,
             id="0.243-is-outside-it-under-either-arithmetic",
         ),
@@ -66,10 +66,10 @@ def test_a_control_fires_by_the_arithmetic_its_statistic_implies(
 ) -> None:
     """A relative band makes the weakest-agreeing control the twitchiest, which is backwards.
 
-    XAF is the row where the two arithmetics disagree: +0.443 to +0.500 is 0.057 in correlation
-    units, inside the 0.10 band, but 12.9% of the baseline, so a relative test fires on it and an
-    absolute one must not. `schema.Statistic` promises a correlation is never "tolerance-checked as
-    though it were a ratio"; this is the row that holds that promise.
+    XAF is the row where the two arithmetics disagree: +0.443 to +0.500 is 0.057 in skill units,
+    inside the 0.10 band, but 12.9% of the baseline, so a relative test fires on it and an absolute
+    one must not. `schema.Statistic` promises a skill score is never "tolerance-checked as though it
+    were a ratio"; this is the row that holds that promise.
     """
     fired = {
         finding.slug
@@ -92,8 +92,8 @@ def test_a_control_whose_anchors_moved_is_advisory_not_a_defect() -> None:
             comparisons=fixture.get_comparisons()
         )
     }
-    assert "control-xah-236-orbae_over_wri" not in findings
-    stale = findings["stale-baseline-xah-236-orbae_over_wri"]
+    assert "control-xah-236-sluc_over_orbae" not in findings
+    stale = findings["stale-baseline-xah-236-sluc_over_orbae"]
     assert stale.severity == schema.Severity.ADVISORY
     assert fixture.SUPERSEDED_SOURCE_VERSION in stale.message
 
@@ -210,6 +210,7 @@ def test_an_armed_control_that_reached_no_row_is_not_silent() -> None:
                     "commodity_id": control.target.commodity_id,
                     "measure": control.measure,
                     "statistic": control.statistic,
+                    "ratio": 1.0,
                 }
                 for control in rest
             ]

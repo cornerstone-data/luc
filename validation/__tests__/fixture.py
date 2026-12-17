@@ -4,8 +4,8 @@ Deliberately synthetic and deliberately round. The fixture proves plumbing, neve
 nothing here should be mistakable for a result: the countries are fictional ISO codes in the
 user-assigned `XA` range, and every ratio is a value no real comparison would land on exactly.
 
-It covers what the report has to survive: a control inside tolerance and one outside it, a rank
-control inside its absolute band whose movement would exceed a relative one and a rank control
+It covers what the report has to survive: a control inside tolerance and one outside it, a
+skill-score control inside its absolute band whose movement would exceed a relative one and one
 outside it either way, a grassland row that exists only as a remainder, a
 `PATTERN_ONLY` row that must not be read as a level, a `ROLLED_UP` row with partial coverage, a
 control frozen against anchors this run did not read,
@@ -21,7 +21,7 @@ from validation import schema, targets
 # Two distinct values are the whole point: a control frozen against anchors the run did not read
 # cannot have its movement attributed.
 SOURCE_VERSION = "ORBAE=fixture00000,WRI=fixture00000"
-SUPERSEDED_SOURCE_VERSION = "ORBAE=fixture00000,WRI=superseded00"
+SUPERSEDED_SOURCE_VERSION = "ORBAE=superseded00,WRI=fixture00000"
 
 
 def get_comparisons() -> pandas.DataFrame:
@@ -65,27 +65,6 @@ def get_comparisons() -> pandas.DataFrame:
             "tolerance": targets.DEFAULT_TOLERANCE,
             "worst_tier": schema.SourceTier.PULLED,
             "confidence": schema.Confidence.HIGH,
-        },
-        # Anchor-versus-anchor, and not a control here only because the two frozen rank controls
-        # below already cover that path. In targets.json five of these are frozen: both sides are
-        # external, so the pair can be baselined without a `trace` table.
-        {
-            "iso_3166": "XAB",
-            "commodity_id": 236,
-            "commodity_name": "Soya beans",
-            "emission_pool": schema.EmissionPool.FOREST,
-            "measure": targets.Measure.ORBAE_OVER_WRI,
-            "statistic": schema.Statistic.RANK_CORRELATION,
-            "numerator": 4.0,
-            "denominator": 5.0,
-            "comparability": schema.Comparability.PATTERN_ONLY,
-            "aggregation": schema.Aggregation.AS_PUBLISHED,
-            "coverage_fraction": 1.0,
-            "is_control": False,
-            "baseline": None,
-            "tolerance": targets.DEFAULT_TOLERANCE,
-            "worst_tier": schema.SourceTier.SUPPLIED,
-            "confidence": schema.Confidence.MEDIUM,
         },
         # Grassland exists only as the remainder, and has no external anchor at all
         {
@@ -145,27 +124,29 @@ def get_comparisons() -> pandas.DataFrame:
             "worst_tier": schema.SourceTier.PULLED,
             "confidence": schema.Confidence.MEDIUM,
         },
-        # A rank control inside its band, and the row that pins the arithmetic: +0.443 to +0.500 is
-        # 0.057 in correlation units, inside the 0.10 band, but 12.9% of the baseline -- so a
+        # A skill-score control inside its band, and the row that pins the arithmetic: +0.443 to
+        # +0.500 is 0.057 in skill units, inside the 0.10 band, but 12.9% of the baseline -- so a
         # relative test fires on it and an absolute one must not.
         {
             "iso_3166": "XAF",
             "commodity_id": 236,
             "commodity_name": "Soya beans",
             "emission_pool": schema.EmissionPool.FOREST,
-            "measure": targets.Measure.ORBAE_OVER_WRI,
+            "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.500,
-            "statistic": schema.Statistic.RANK_CORRELATION,
+            "rank_correlation": 0.600,
+            "reference_rank_correlation": 0.200,
+            "statistic": schema.Statistic.SKILL_SCORE,
             "comparability": schema.Comparability.PATTERN_ONLY,
             "aggregation": schema.Aggregation.AS_PUBLISHED,
             "coverage_fraction": 1.0,
             "is_control": True,
             "baseline": 0.443,
-            "tolerance": targets.DEFAULT_RANK_TOLERANCE,
+            "tolerance": targets.DEFAULT_SKILL_TOLERANCE,
             "worst_tier": schema.SourceTier.SUPPLIED,
             "confidence": schema.Confidence.MEDIUM,
         },
-        # Frozen against a WRI revision this run did not read. Its movement is large enough to fire
+        # Frozen against an anchor version this run did not read. Its movement is large enough to fire
         # on any tolerance, so what it exercises is that a moved anchor is reported as ADVISORY and
         # the movement is not attributed at all.
         {
@@ -173,16 +154,18 @@ def get_comparisons() -> pandas.DataFrame:
             "commodity_id": 236,
             "commodity_name": "Soya beans",
             "emission_pool": schema.EmissionPool.FOREST,
-            "measure": targets.Measure.ORBAE_OVER_WRI,
+            "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.900,
-            "statistic": schema.Statistic.RANK_CORRELATION,
+            "rank_correlation": 0.920,
+            "reference_rank_correlation": 0.200,
+            "statistic": schema.Statistic.SKILL_SCORE,
             "comparability": schema.Comparability.PATTERN_ONLY,
             "aggregation": schema.Aggregation.AS_PUBLISHED,
             "coverage_fraction": 1.0,
             "is_control": True,
             "baseline": 0.443,
             "baseline_source_version": SUPERSEDED_SOURCE_VERSION,
-            "tolerance": targets.DEFAULT_RANK_TOLERANCE,
+            "tolerance": targets.DEFAULT_SKILL_TOLERANCE,
             "worst_tier": schema.SourceTier.SUPPLIED,
             "confidence": schema.Confidence.MEDIUM,
         },
@@ -192,15 +175,17 @@ def get_comparisons() -> pandas.DataFrame:
             "commodity_id": 236,
             "commodity_name": "Soya beans",
             "emission_pool": schema.EmissionPool.FOREST,
-            "measure": targets.Measure.ORBAE_OVER_WRI,
+            "measure": targets.Measure.SLUC_OVER_ORBAE,
             "ratio": 0.200,
-            "statistic": schema.Statistic.RANK_CORRELATION,
+            "rank_correlation": 0.360,
+            "reference_rank_correlation": 0.200,
+            "statistic": schema.Statistic.SKILL_SCORE,
             "comparability": schema.Comparability.PATTERN_ONLY,
             "aggregation": schema.Aggregation.AS_PUBLISHED,
             "coverage_fraction": 1.0,
             "is_control": True,
             "baseline": 0.443,
-            "tolerance": targets.DEFAULT_RANK_TOLERANCE,
+            "tolerance": targets.DEFAULT_SKILL_TOLERANCE,
             "worst_tier": schema.SourceTier.SUPPLIED,
             "confidence": schema.Confidence.MEDIUM,
         },

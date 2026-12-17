@@ -27,6 +27,7 @@ import dataclasses
 import json
 import logging
 import pathlib
+import re
 import unicodedata
 
 import geopandas
@@ -91,13 +92,24 @@ ADMINISTRATIVE_WORDS = {
     "voivodeship",
     "zhou",
 }
+# Letters Unicode decomposition leaves whole, because each is a letter of its own rather than a base
+# letter and an accent: Turkish dotless i (Orbae's "Agri" is spelled with two of them), Vietnamese
+# and Croatian barred d ("Đồng Nai" against "Dong Nai") and Polish barred l ("Łódzkie" against
+# "Lodzkie"). Folded after lowercasing, so the capitals are covered too.
+UNDECOMPOSED_LETTERS = str.maketrans(
+    {
+        "\N{LATIN SMALL LETTER DOTLESS I}": "i",
+        "\N{LATIN SMALL LETTER D WITH STROKE}": "d",
+        "\N{LATIN SMALL LETTER L WITH STROKE}": "l",
+    }
+)
 # A floor rather than an expected value: the share moves whenever either source is revised, and
 # pinning it exactly would fail on every legitimate change. It is here to catch a collapse -- a
-# renamed column matching nothing -- not to police normal drift. 62.8% at the current revisions.
+# renamed column matching nothing -- not to police normal drift. 63.1% at the current revisions.
 MINIMUM_MATCHED_SHARE = 0.55
-# The Orbae map's own floor. Lower than GADM's because a third of its misses are structural rather
+# The Orbae map's own floor. Lower than GADM's because a quarter of its misses are structural rather
 # than spelling -- Cote d'Ivoire's regions against districts, France's post-2016 regions against
-# pre-reform ones -- and no map can close those. 77.1% at the current export.
+# pre-reform ones -- and no map can close those. 81.2% at the current export.
 MINIMUM_ORBAE_MATCHED_SHARE = 0.70
 
 
@@ -107,17 +119,20 @@ def get_keys(name: str) -> set[str]:
     The World Bank writes Canadian provinces bilingually -- "British Columbia / Colombie-
     Britannique"
     -- where GADM gives English only, so each alternative is offered separately as well as the
-    whole.
+    whole. It also numbers the Philippines' regions and names them in parentheses -- "Region I
+    (Ilocos Region)" where Orbae writes "Ilocos" -- so the parenthesized name is offered as well.
     """
     parts = [part for part in str(name).split("/") if part.strip()]
-    return {normalize(name=part) for part in [name, *parts]} - {""}
+    parenthesized = re.findall(r"\(([^)]*)\)", str(name))
+    return {normalize(name=part) for part in [name, *parts, *parenthesized]} - {""}
 
 
 def normalize(name: str) -> str:
     """A comparable form of a province name: unaccented, lowercase, alphanumeric only.
 
     Accents are the largest single source of mismatch -- "Bie" against "Bié" -- and neither side is
-    consistently accented, so both are folded rather than one being corrected to the other.
+    consistently accented, so both are folded rather than one being corrected to the other. The
+    letters decomposition leaves whole are folded to their nearest unaccented letter.
     """
     decomposed = unicodedata.normalize("NFKD", str(name))
     stripped = "".join(
@@ -126,7 +141,8 @@ def normalize(name: str) -> str:
         if (not unicodedata.combining(character) and character.isalnum())
         or character.isspace()
     )
-    words = [word for word in stripped.casefold().split() if word]
+    folded = stripped.casefold().translate(UNDECOMPOSED_LETTERS)
+    words = [word for word in folded.split() if word]
     kept = [word for word in words if word not in ADMINISTRATIVE_WORDS] or words
     return "".join(kept)
 
@@ -183,17 +199,20 @@ def match_orbae(
 ) -> dict[str, str]:
     """Orbae province name to World Bank admin id, per country.
 
-    Exact after the same normalization GADM gets, and 502 of 651 provinces resolve that way. The 149
+    Exact after the same normalization GADM gets, and 731 of 900 provinces resolve that way. The 169
     that do not split into two kinds, and only one is fixable:
 
     Naming, worth overrides. Russia is the bulk at 68 -- "Adygea" against "Adygeya Rep.", "Altai Krai"
-    against "Altayskiy Kray" -- transliteration stems that no normalization reaches. Czechia, Croatia,
-    China, Thailand and Poland add a further 36 of the same kind.
+    against "Altayskiy Kray" -- transliteration stems that no normalization reaches. Czechia, China,
+    Thailand, Croatia, Turkiye, Poland, the Philippines and Viet Nam add a further 41 of the same
+    kind, among them renames ("Mersin" against "Icel", "Bangsamoro" against the World Bank's ARMM)
+    and spellings ("Dak Lak" against "Dac Lac").
 
-    Structural, and no key map can express it. Cote d'Ivoire gives Orbae's 26 regions against the World
+    Structural, and no key map can express it. Cote d'Ivoire gives Orbae's 32 regions against the World
     Bank's 14 districts, France gives Orbae's 13 post-2016 regions against the World Bank's 22
-    pre-reform ones, and the Solomon Islands has no World Bank subdivision at all. These are
-    many-to-one or absent, the same shape as CAF's 17 prefectures against 7 regions.
+    pre-reform ones, Uganda gives Orbae's 4 regions against 111 districts, and the Solomon Islands has
+    no World Bank subdivision at all. These are many-to-one or absent, the same shape as CAF's 17
+    prefectures against 7 regions.
     """
     matched: dict[str, str] = {}
     for iso_3166 in sorted(orbae_names):
@@ -433,7 +452,7 @@ def write_orbae_map(
 ) -> dict[str, str]:
     """Materialize the Orbae map, recording coverage and every unmatched province.
 
-    The unmatched list is in the output rather than only in a log: a third of it is structural and
+    The unmatched list is in the output rather than only in a log: a quarter of it is structural and
     will never close, so it is a standing fact about the anchor rather than a to-do.
     """
     matched = match_orbae(orbae_names=names, world_bank=world_bank)
