@@ -79,6 +79,17 @@ gcloud auth application-default login --project "${GCP_PROJECT}"
 export GOOGLE_APPLICATION_CREDENTIALS="${HOME}/.config/gcloud/application_default_credentials.json"
 ```
 
+**The IPCC climate zones need one manual download.** The IPCC's server refuses automated downloads, so ingesting `IPCC_CLIMATE_ZONES` fails until its zip is in the ingest root. Harmonizing the `LAND_CONVERSION_AND_EMISSIONS` stack ingests it too, unless given `--skip-ingest`. Download [`IPCC_Climate_Zones_Map_raster.zip`](https://www.ipcc-nggip.iges.or.jp/faq/img/IPCC_Climate_Zones_Map_raster.zip) in a browser, then copy it unchanged to `source/ipcc/climate-zones/` under `INGEST_ROOT`:
+
+```bash
+# Export INGEST_ROOT with the value it has in .env first. For a local root:
+mkdir -p "${INGEST_ROOT}/source/ipcc/climate-zones"
+cp ~/Downloads/IPCC_Climate_Zones_Map_raster.zip "${INGEST_ROOT}/source/ipcc/climate-zones/"
+
+# For a gs:// root.
+gcloud storage cp ~/Downloads/IPCC_Climate_Zones_Map_raster.zip "${INGEST_ROOT}/source/ipcc/climate-zones/"
+```
+
 ### Running the pipeline
 
 Every stage is scoped by one or more **ISO 3166 alpha-3 country codes**, or by `--backfill` for a global run. Stage 4 additionally takes a `--methodology-name` (`STATISTICAL`, `JURISDICTIONAL_DIRECT` or `JURISDICTIONAL_DIRECT_PROXY`), and stage 5 takes the first two. Stages 3–5 also take `--assessment-year` (2020, 2022 or 2024; 2020 by default), the year the emissions factors describe and the end of their 20-year lookback; repeat it to run several years in turn, e.g. `--assessment-year 2020 --assessment-year 2024`. Ingest and harmonize keep every year of each dataset, so they take no year and serve every assessment year alike. The example below reproduces Honduras via the statistical leg. Honduras is the cheapest end-to-end run in the corpus: the unit of work is a 10° tile, and it falls inside a single one (`20N_090W`). Swap in `USA` for the jurisdictional-direct leg, which needs the US-only CDL and NASS inputs:
