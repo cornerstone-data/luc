@@ -759,7 +759,9 @@ def check_invariants(df: pandas.DataFrame) -> dict[Invariant, str]:
     # them: a pool dropped, double-counted, or gated on the wrong class shows up here
     components = worst_relative(
         df["emissions_mt"],
-        sum(df[column] for column in COMPONENT_COLUMNS if column in df.columns),
+        df[[column for column in COMPONENT_COLUMNS if column in df.columns]].sum(
+            axis=1, skipna=False
+        ),
     )
     if components > INVARIANT_RTOL:
         broken[Invariant.COMPONENTS] = f"worst {components:.3e}"
