@@ -165,7 +165,7 @@ A pixel matching none of these emits nothing — there is no default row to fire
 
 **No two layers are ever required to agree on a year**, which is the most counter-intuitive choice here and is deliberate. Dating belongs to tree-cover loss where the source is forest and to the last grassland departure otherwise; the destination is only ever tested at the assessment year. Requiring the destination layer to confirm the conversion in the same year — or even inside the same five-year span — discards the large majority of identified forest losses, because a cleared pixel takes years to read as cropland or pasture in a 30 m annual classification.
 
-Two static per-pixel attributes are also catalogued: a binary **peatland** flag and the **IPCC climate domain**.
+Two static per-pixel attributes are also catalogued: a binary **peatland** flag and the **IPCC climate domain**. The climate data behind the domain cover only the 0.5° cells they count as land, so cells holding small islands or a strip of coast can have no domain. At ingest, each such cell takes the domain of the nearest cell that has one, if that cell lies within two cells (about 110 km at the equator); this reaches all the cropland CROPGRIDS maps in such cells. Land farther out, on remote islands, keeps no domain, so every term looked up by domain is zero there.
 
 ### Carbon stocks and fluxes
 
