@@ -34,6 +34,7 @@ import pandas
 from jdluc import (
     attribute,
     emit,
+    geo,
     jurisdictional_direct_proxy,
     statistical,
     storage,
@@ -274,7 +275,7 @@ def attach_ratios(df: pandas.DataFrame) -> pandas.DataFrame:
         .where(df["commodity_hectares"] > 0)
     )
     df["land_occupation_m2_year_per_kg"] = (
-        emit.M2_PER_HECTARE / df["yield_kg_per_ha"]
+        geo.M2_PER_HECTARE / df["yield_kg_per_ha"]
     ).where(df["yield_kg_per_ha"] > 0)
     df["emissions_factor_kgco2e_per_kg"] = (
         (df["emissions_mt"] * KG_PER_TONNE)
@@ -325,7 +326,7 @@ def iter_national_from_provincials(
             "admin_id": iso_3166,
             "yield_kg_per_ha": yield_kg_per_ha,
             "land_occupation_m2_year_per_kg": safe_div(
-                numer=emit.M2_PER_HECTARE, denom=yield_kg_per_ha
+                numer=geo.M2_PER_HECTARE, denom=yield_kg_per_ha
             ),
             "emissions_factor_kgco2e_per_kg": safe_div(
                 numer=ret["emissions_mt"] * KG_PER_TONNE, denom=ret["production_kg"]

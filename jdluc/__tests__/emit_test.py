@@ -40,7 +40,6 @@ from jdluc.emit import (
     get_dropped_emissions,
     get_dset_for_output,
     get_grassland_carbon,
-    get_hectares_per_pixel,
     get_last_departure_year,
     get_linear_discounted,
     get_linear_discounted_values,
@@ -509,17 +508,6 @@ def test_get_linear_discounted_rejects_inputs_on_different_grids() -> None:
                 x=conversion_year.x + 1
             ),
         )
-
-
-def test_get_hectares_per_pixel() -> None:
-    result = get_hectares_per_pixel(darray=get_darray_for_data(data=[[0] * 2] * 2))
-    assert result.name == "ha"
-    numpy.testing.assert_allclose(
-        result.data,
-        numpy.array(
-            [[1237126.38106379, 1237126.38106379], [1236937.9607238, 1236937.9607238]]
-        ),
-    )
 
 
 VEGETATION = 10.0

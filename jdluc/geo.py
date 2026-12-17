@@ -354,3 +354,60 @@ def downscale_dset(
             ).chunk()
         )
     return xarray.Dataset(name_to_darray)
+
+
+M2_PER_HECTARE = 10_000
+
+
+def get_hectares_per_pixel(darray: xarray.DataArray) -> xarray.DataArray:
+    """Each pixel's area on the WGS 84 ellipsoid, in hectares, from its row's latitude.
+
+    A pixel's area is the difference between the areas from the equator to its row's two edges,
+    scaled by its share of a radian of longitude. That area from the equator is half the
+    semi-major axis squared times q(φ), the ellipsoid's equal-area ("authalic") latitude function.
+    """
+    # the WGS 84 ellipsoid
+    semi_major_axis_meters = 6_378_137.0
+    flattening = 1 / 298.257223563
+    eccentricity_squared = flattening * (2 - flattening)
+    eccentricity = math.sqrt(eccentricity_squared)
+
+    # NB: coords are 1-D and tiny, so reducing them to scalar spacings is cheap/greedy
+    delta_longitude_degrees = abs(float(darray.x.diff("x").mean()))
+    delta_latitude_degrees = abs(float(darray.y.diff("y").mean()))
+
+    def get_area_from_equator(latitude_degrees: xarray.DataArray) -> xarray.DataArray:
+        """Square meters between the equator and `latitude_degrees`, per radian of longitude."""
+        sine = xarray.ufuncs.sin(xarray.ufuncs.radians(latitude_degrees))
+        return (
+            semi_major_axis_meters**2
+            / 2
+            * (1 - eccentricity_squared)
+            * (
+                sine / (1 - eccentricity_squared * sine**2)
+                + xarray.ufuncs.log(
+                    (1 + eccentricity * sine) / (1 - eccentricity * sine)
+                )
+                / (2 * eccentricity)
+            )
+        )
+
+    return (
+        (
+            math.radians(delta_longitude_degrees)
+            # coords are pixel centers, so a row spans half a spacing to either side
+            * abs(
+                get_area_from_equator(
+                    latitude_degrees=darray.y + delta_latitude_degrees / 2
+                )
+                - get_area_from_equator(
+                    latitude_degrees=darray.y - delta_latitude_degrees / 2
+                )
+            )
+            / M2_PER_HECTARE
+            # broadcast across x while inheriting darray's aligned 2-D chunking
+            * xarray.ones_like(darray)
+        )
+        .astype(numpy.float32)
+        .rename("ha")
+    )

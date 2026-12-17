@@ -634,34 +634,6 @@ def get_linear_discounted(
     ).rename(darray.name)
 
 
-M2_PER_HECTARE = 10_000
-
-
-def get_hectares_per_pixel(darray: xarray.DataArray) -> xarray.DataArray:
-    # https://en.wikipedia.org/wiki/Earth%27s_circumference
-    equator_meters_per_longitude_degrees = 40_075_017 / 360
-    meters_per_latitude_degrees = 40_007_863 / 360
-
-    # NB: coords are 1-D and tiny, so reducing them to scalar spacings is cheap/greedy
-    delta_longitude_degrees = abs(float(darray.x.diff("x").mean()))
-    delta_latitude_degrees = abs(float(darray.y.diff("y").mean()))
-
-    return (
-        (
-            # hectares at equator
-            (delta_latitude_degrees * meters_per_latitude_degrees)
-            * (delta_longitude_degrees * equator_meters_per_longitude_degrees)
-            / M2_PER_HECTARE
-            # projection to latitude
-            * numpy.cos(darray.y * numpy.pi / 180)
-            # broadcast across x while inheriting darray's aligned 2-D chunking
-            * xarray.ones_like(darray)
-        )
-        .astype(numpy.float32)
-        .rename("ha")
-    )
-
-
 @enum.unique
 class NonCommodity(enum.StrEnum):
     # Emissions from clearing forest or grassland where, as far as our maps show, the land did not
@@ -831,7 +803,7 @@ def workflow(assessment_year: int, tile_id: str) -> xarray.Dataset:
             "destination-dataset": conversion_record.destination_dataset,
             # NB: charged to nobody, so it is reported beside the total rather than inside it
             "dropped-emissions": dropped_emissions,
-            "hectares-per-pixel": get_hectares_per_pixel(darray=dropped_emissions),
+            "hectares-per-pixel": geo.get_hectares_per_pixel(darray=dropped_emissions),
             f"{PASTURELAND:s}-{PEATLAND_OCCUPATION:s}": pastureland_occupation_emissions,
             "soil-emissions": conversion_emissions.soil,
             "vegetation-emissions": conversion_emissions.vegetation,

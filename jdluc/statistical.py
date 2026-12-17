@@ -481,7 +481,7 @@ def workflow(
         )
     )
     # NB: on the whole tile, since a clip one cell wide has no spacing to measure a cell by
-    merged["hectares-per-cell:ha"] = emit.get_hectares_per_pixel(
+    merged["hectares-per-cell:ha"] = geo.get_hectares_per_pixel(
         darray=merged["dropped-emissions:tco2e-per-ha"]
     )
     # NB: small enough to hold in memory, which speeds up the many reads for each jurisdiction
