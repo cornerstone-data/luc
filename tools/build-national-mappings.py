@@ -149,6 +149,9 @@ def normalize(name: str) -> str:
 
 def download_world_bank(path: pathlib.Path) -> None:
     path.parent.mkdir(exist_ok=True, parents=True)
+    # NB: writing a GeoPackage that exists adds a layer beside the old ones, and `load_world_bank`
+    # reads the first, so a re-download would read the old boundaries
+    path.unlink(missing_ok=True)
     worldbank_jurisdictions.ADMIN_1_DATASET.save_tile_id_to_local_path(
         str(path), tiling.WHOLE_WORLD_TILE_ID
     )
