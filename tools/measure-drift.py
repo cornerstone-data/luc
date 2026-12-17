@@ -89,6 +89,9 @@ COMPONENT_COLUMNS = tuple(
 # Invariants are re-derivations within one side, so they hold to float64 epsilon. Anything above
 # this is a wiring break rather than arithmetic noise.
 INVARIANT_RTOL = 1e-12
+# Except the components check: the emissions-type columns are sums of float32 bands, while
+# emissions_mt comes from the span totals, so the two agree only to float32 precision
+COMPONENTS_RTOL = 1e-6
 # Summation-order noise is symmetric, so a lopsided up/down split is a systematic shift even where
 # every individual magnitude is negligible.
 SIGN_ALPHA = 0.05
@@ -737,14 +740,19 @@ def check_invariants(df: pandas.DataFrame) -> dict[Invariant, str]:
         broken[Invariant.YIELD] = f"worst {per_hectare:.3e}"
 
     # emissions_mt is computed from the span totals rather than by summing these, so it checks
-    # them: a pool dropped, double-counted, or gated on the wrong class shows up here
+    # them: a pool dropped, double-counted, or gated on the wrong class shows up here. DROPPED
+    # rows carry a total and no pools, so they are left out
+    pooled = df[
+        df.index.get_level_values("commodity_id")
+        != taxonomy.InventedCommodityId.DROPPED
+    ]
     components = worst_relative(
-        df["emissions_mt"],
-        df[[column for column in COMPONENT_COLUMNS if column in df.columns]].sum(
-            axis=1, skipna=False
-        ),
+        left=pooled["emissions_mt"],
+        right=pooled[
+            [column for column in COMPONENT_COLUMNS if column in df.columns]
+        ].sum(axis=1, skipna=False),
     )
-    if components > INVARIANT_RTOL:
+    if components > COMPONENTS_RTOL:
         broken[Invariant.COMPONENTS] = f"worst {components:.3e}"
 
     negative = {column: int((df[column] < 0).sum()) for column in columns}
