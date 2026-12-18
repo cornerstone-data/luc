@@ -22,6 +22,8 @@ import tempfile
 import zipfile
 
 import numpy
+import rasterio
+import rasterio.transform
 import xarray
 
 from jdluc import tiling, utils
@@ -50,27 +52,44 @@ def _get_dataarray() -> xarray.DataArray:
         assert path_to_nc is not None
         logger.info(f"Loading {path_to_nc=:s} into xarray")
         ds: xarray.Dataset = xarray.open_dataset(path_to_nc)
-        return (
-            ds.rio.set_spatial_dims(x_dim="LON", y_dim="LAT")
-            .rio.write_crs(4326)["AROOT"]
-            .fillna(0)
-            .rio.write_nodata(numpy.nan)
-            .load()
-        )
+        return ds["AROOT"].fillna(0).load()
 
 
 def _save_tile_id_to_local_path(local_path: str, tile_id: str) -> None:
     da = _get_dataarray()
     max_lat, min_lon = tiling.get_lat_lon_for_tile_id(tile_id=tile_id)
-    tiled = (
-        da
-        # Clip to the tile
-        .sel(LAT=slice(max_lat - 10, max_lat), LON=slice(min_lon, min_lon + 10))
-        # We need to flipud since the array is provided with y increasing
-        .isel(LAT=slice(None, None, -1))
-    )
-    logger.info(f"Saving xarray to {local_path=:s} for {tile_id=:s}")
-    tiled.rio.to_raster(local_path, driver="GTiff", recalc_transform=True)
+    cells_per_degree = 120
+    cells_per_tile = 10 * cells_per_degree
+    # NB: count cells by index; the source's corner labels, with float error, make label slices miss by a column
+    first_column = round((min_lon - float(da.LON[0])) * cells_per_degree)
+    north_row = round((max_lat - float(da.LAT[0])) * cells_per_degree)
+    assert abs(float(da.LON[first_column]) - min_lon) < 1e-6, f"{tile_id=:s}"
+    assert abs(float(da.LAT[north_row]) - max_lat) < 1e-6, f"{tile_id=:s}"
+    # The source stops at 56°S; tiles reaching past it keep 0 (no roots) there
+    south_row = max(north_row - cells_per_tile + 1, 0)
+    roots = numpy.zeros((cells_per_tile, cells_per_tile), dtype=numpy.float32)
+    # Flip the source's south-to-north rows
+    roots[: north_row - south_row + 1] = da.isel(
+        LAT=slice(south_row, north_row + 1),
+        LON=slice(first_column, first_column + cells_per_tile),
+    ).values[::-1]
+    logger.info(f"Saving {tile_id=:s} to {local_path=:s}")
+    with rasterio.open(
+        count=1,
+        crs=4326,
+        dtype=DATASET.dtype,
+        fp=local_path,
+        height=cells_per_tile,
+        mode="w",
+        transform=rasterio.transform.from_origin(
+            north=max_lat,
+            west=min_lon,
+            xsize=1 / cells_per_degree,
+            ysize=1 / cells_per_degree,
+        ),
+        width=cells_per_tile,
+    ) as dataset:
+        dataset.write(roots, 1)
 
 
 DATASET = base.RasterDataset(
@@ -82,5 +101,6 @@ DATASET = base.RasterDataset(
     product_name="bgb",
     save_tile_id_to_local_path=_save_tile_id_to_local_path,
     source_name="huang",
-    version="v0",
+    # v1: fix a one-cell offset by cutting tiles by index, and pad the 50S tiles to full height
+    version="v1",
 )
