@@ -25,6 +25,7 @@ from jdluc.emit import (
     CO2E_PER_CARBON,
     DEFAULT_ASSESSMENT_YEAR,
     FROM_FOREST,
+    NITROUS_OXIDE_CO2E_PER_SOIL_CARBON,
     PEATLAND_EMISSIONS_ANNUAL_TCO2E_PER_HA,
     PEATLAND_EMISSIONS_PULSE_TCO2E_PER_HA,
     Conversion,
@@ -135,9 +136,11 @@ def test_get_mineral_soil_emissions() -> None:
         soil_organic_carbon=get_darray_for_data(data=soc),
     )
     assert result.name == "tco2e-per-ha"
+    # Times 3, a tonne of carbon lost gives 11 t CO2 and 0.858 t CO2e of nitrous oxide
     numpy.testing.assert_allclose(
         result.data * 3,
-        numpy.array([[0, 0, 0, 0], [2.53, 1.87, 0, 0], [5.06, 3.74, 0, 0]]),
+        numpy.array([[0, 0, 0, 0], [2.72734, 2.01586, 0, 0], [5.45468, 4.03172, 0, 0]]),
+        rtol=1e-6,
     )
 
 
@@ -147,7 +150,7 @@ SOIL_ORGANIC_CARBON = 1000.0
 MINERAL_SOIL_TCO2E_PER_HA = (
     (1 - CLIMATE_ZONE_TO_SOC_RETENTION_FRACTION[Zone.TROPICAL_DRY])
     * SOIL_ORGANIC_CARBON
-    * CO2E_PER_CARBON
+    * (CO2E_PER_CARBON + NITROUS_OXIDE_CO2E_PER_SOIL_CARBON)
 )
 
 

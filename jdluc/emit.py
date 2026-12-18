@@ -185,6 +185,14 @@ def get_grassland_carbon(
 
 
 CO2E_PER_CARBON = 44 / 12
+# Nitrous oxide, in t CO2e, per tonne of carbon mineral soil loses (IPCC 2019 Vol 4 Ch 11):
+#   1 / 15    nitrogen released, at a carbon-to-nitrogen ratio of 15 (Eq. 11.8)
+#   0.010     share of it emitted directly, the aggregated factor EF1 (Table 11.1)
+#   44 / 28   from nitrogen to nitrous oxide
+#   273       to CO2e, AR6's 100-year global warming potential
+# That is 0.286, adding 7.8% to the carbon dioxide. The one factor applies everywhere, flooded rice
+# included (IPCC gives it 0.004), and leaves out the indirect emission from leaching
+NITROUS_OXIDE_CO2E_PER_SOIL_CARBON = 1 / 15 * 0.010 * 44 / 28 * 273
 # IPCC 2019 Vol 4 Table 5.5
 CLIMATE_ZONE_TO_SOC_RETENTION_FRACTION: dict[ipcc_climate_zones.Zone, float] = {
     ipcc_climate_zones.Zone.TROPICAL_WET: 0.83,
@@ -211,7 +219,9 @@ def get_mineral_soil_emissions(
         climate_zone,
         soc_retention_fraction,
     ) in CLIMATE_ZONE_TO_SOC_RETENTION_FRACTION.items():
-        lookup[climate_zone.value] = (1 - soc_retention_fraction) * CO2E_PER_CARBON
+        lookup[climate_zone.value] = (1 - soc_retention_fraction) * (
+            CO2E_PER_CARBON + NITROUS_OXIDE_CO2E_PER_SOIL_CARBON
+        )
     return (
         xarray.apply_ufunc(
             lookup.__getitem__,

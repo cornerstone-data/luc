@@ -182,10 +182,10 @@ For each emissive transition, emissions are the sum of carbon lost from vegetati
 
 2. **Soil organic carbon**
 
-   - Mineral soils — the IPCC 2019 Tier 1 stock-change method (Vol 4, Ch 5) applied to the SoilGrids 0–30 cm stock, using land-use-change factors keyed on the destination and climate domain. A pasture destination leaves the soil at its grassland reference state, so its land-use and management factors are both 1.0 and the mineral term is accounted and zero rather than absent.
+   - Mineral soils — the IPCC 2019 Tier 1 stock-change method (Vol 4, Ch 5) applied to the SoilGrids 0–30 cm stock, using land-use-change factors keyed on the destination and climate domain. A pasture destination leaves the soil at its grassland reference state, so its land-use and management factors are both 1.0 and the mineral term is accounted and zero rather than absent. The lost carbon also releases nitrogen, at a carbon-to-nitrogen ratio of 15, and 1% of that nitrogen is emitted directly as nitrous oxide (IPCC 2019, Vol 4, Ch 11, Eq. 11.8 and the aggregated EF1 of Table 11.1). This one factor applies everywhere, flooded rice included, and leaves out the indirect emission from leaching; it adds 7.8% to the term's CO₂.
    - Peatland — a two-part model calibrated to the IPCC 2013 Wetlands Supplement: an initial drainage **pulse** (discounted over time as a transition) plus a flat annual **occupation** emission that continues for as long as the peatland stays under cultivation. The derivation is in `peatland_methodology_supplement.md`.
 
-**Greenhouse gases.** Carbon lost from vegetation and mineral soil is counted as CO₂ only (carbon × 44/12), although the columns are labelled CO₂e. The peatland pulse and occupation emission include CO₂, methane and nitrous oxide, converted to CO₂e with AR6 100-year global warming potentials.
+**Greenhouse gases.** Vegetation carbon is counted as CO₂ only (carbon × 44/12). Mineral soil adds its nitrous oxide (above), and the peatland pulse and occupation emission include CO₂, methane and nitrous oxide. Gases other than CO₂ are converted to CO₂e with AR6 100-year global warming potentials.
 
 ### Allocation to crop years (GHGP linear discounting)
 
