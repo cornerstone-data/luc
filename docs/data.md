@@ -68,7 +68,7 @@ The crop-agnostic, per-pixel LUC emissions produced by the `emit` stage for one 
 | `conversion-year`                              | float32 | year            | The year the pixel's source class ended — its tree-cover loss year, or its last departure from grassland                    |
 | `destination-dataset`                          | float32 | Dataset bitmask | Which layers claimed the pixel at the assessment year — one bit each, so a contested pixel keeps both                       |
 | `vegetation-emissions:tco2e-per-ha`            | float32 | t CO₂e/ha       | Vegetation-carbon loss of the pixel's conversion (above-ground, below-ground, dead organic matter, grassland), undiscounted |
-| `soil-emissions:tco2e-per-ha`                  | float32 | t CO₂e/ha       | Soil-carbon loss of the pixel's conversion (mineral stock change + peatland drainage pulse), undiscounted                   |
+| `soil-emissions:tco2e-per-ha`                  | float32 | t CO₂e/ha       | Soil-carbon loss of the pixel's conversion (mineral stock change and its N₂O + peatland drainage pulse), undiscounted       |
 | `cropland-peatland-occupation:tco2e-per-ha`    | float32 | t CO₂e/ha       | Current-year annual peatland-occupation emissions under cropland                                                            |
 | `pastureland-peatland-occupation:tco2e-per-ha` | float32 | t CO₂e/ha       | The same under pasture, split from cropland on the 30 m grid                                                                |
 | `dropped-emissions:tco2e-per-ha`               | float32 | t CO₂e/ha       | Source carbon no destination claimed, undiscounted; reported beside the charged emissions rather than inside them           |
